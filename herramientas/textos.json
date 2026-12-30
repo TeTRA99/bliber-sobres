@@ -1,6 +1,6 @@
 {
   "es": {
-    "title": "¡Te mandaron un sobre de figuritas!", "about": "Tócalo para abrirlo",
+    "title": "¡Pinté estas figuritas para ti!", "about": "Un sobre hecho en Paint Time! Ábrelo con el dedo",
     "rip": "Rasga el sobre", "wait": "Un momento…", "of": "{i} de {n}",
     "from": "De {who}", "one": "1 figurita", "many": "{n} figuritas", "open": "Ábrelo",
     "by": "Pintado por {who}", "paints": "Pinturas", "areas": "Zonas", "shine": "Brillo", "percent": "{n} %",
@@ -13,7 +13,7 @@
     "play": "Disponible en Google Play", "apple": "Descargar en el App Store"
   },
   "en": {
-    "title": "You got a pack of picture cards!", "about": "Tap to open it",
+    "title": "I painted these picture cards for you!", "about": "A pack made in Paint Time! Open it with your finger",
     "rip": "Tear it open", "wait": "Just a moment…", "of": "{i} of {n}",
     "from": "From {who}", "one": "1 card", "many": "{n} cards", "open": "Open it",
     "by": "Painted by {who}", "paints": "Paints", "areas": "Areas", "shine": "Shine", "percent": "{n}%",
@@ -26,7 +26,7 @@
     "play": "Get it on Google Play", "apple": "Download on the App Store"
   },
   "pt": {
-    "title": "Você ganhou um pacotinho de figurinhas!", "about": "Toque para abrir",
+    "title": "Pintei estas figurinhas para você!", "about": "Um pacotinho feito no Paint Time! Abra com o dedo",
     "rip": "Rasgue o pacotinho", "wait": "Um momento…", "of": "{i} de {n}",
     "from": "De {who}", "one": "1 figurinha", "many": "{n} figurinhas", "open": "Abra",
     "by": "Pintado por {who}", "paints": "Tintas", "areas": "Áreas", "shine": "Brilho", "percent": "{n}%",
