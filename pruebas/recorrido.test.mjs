@@ -33,6 +33,8 @@ test('un sobre de una sola carta', () => con({}, async (c, s) => {
 }));
 test('link roto, otro formato y sin link', () => con({ idioma: 'fr-FR' }, async (c, s) => {
   for (const [r, l] of [['', 'es'], ['en/', 'en'], ['pt/', 'pt']]) for (const m of [de(null, 5).link.slice(0, -3), 'b123', '%20']) { await c.ir(s.url + r + '#' + m); await c.lista(); assert.equal(await c.titulo(), T[l].broken); }
+  // Ni un botón, tampoco el del sensor, que sale un rato después.
+  await pausa(1000); assert.deepEqual(await c.botones(), []);
   await c.ir(s.url + 'pt/'); assert.ok(await c.lista()); assert.equal(await c.titulo(), T.pt.rip); assert.deepEqual(c.errores, []);
 }));
 test('rasgarlo antes de que lleguen las láminas, y sin conexión', async () => {
@@ -41,7 +43,7 @@ test('rasgarlo antes de que lleguen las láminas, y sin conexión', async () => 
     assert.equal(await c.titulo(), T.es.wait); assert.ok(await hasta(async () => await c.titulo() == '1 de 3')); assert.deepEqual(c.errores, []);
   }, async (f, b) => { if (f.startsWith('dibujos/')) await pausa(2500); return b; });
   await con({}, async (c, s) => {
-    await c.ir(s.url + '#' + de(null, 3).link); assert.ok(await c.lista()); assert.equal(await c.titulo(), T.es.offline); assert.deepEqual(await c.botones(), [T.es.retry]);
+    await c.ir(s.url + '#' + de(null, 3).link); assert.ok(await c.lista()); assert.equal(await c.titulo(), T.es.offline); await pausa(1000); assert.deepEqual(await c.botones(), [T.es.retry]);
   }, (f, b) => { if (f.endsWith('linea.webp')) throw 0; return b; });
 });
 test('si el teléfono suelta los gráficos, las cartas vuelven', () => con({ antes: `const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){const r=g.call(this,t,o);if(t=='webgl2'){window.suelta=r.getExtension('WEBGL_lose_context');suelta.loseContext()}return r}` }, async (c, s) => {

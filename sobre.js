@@ -331,7 +331,7 @@ function tick(t){const go=[0,1].map(k=>(aim[k]-tilt[k])*.12);tilt=tilt.map((v,k)
       const d=deck.children[now];if(d)d.style.transform=`perspective(1100px) translateX(${slide*.55}px) rotateZ(${slide*.02}deg)`+(calm?'':` rotateY(${a*12}deg) rotateX(${-b*10}deg)`)}}
   requestAnimationFrame(tick)}
 addEventListener('hashchange',()=>location.reload());
-const sorry=t=>{label(t);$('title').style.fontSize='clamp(26px,6vmin,40px)';pack.hidden=deck.hidden=true;nav.replaceChildren();document.body.dataset.ready=1};
+const sorry=t=>{mode='sorry';label(t);$('title').style.fontSize='clamp(26px,6vmin,40px)';pack.hidden=deck.hidden=true;nav.replaceChildren();document.body.dataset.ready=1};
 const offline=()=>{sorry(T('offline'));button(T('retry'),()=>location.reload())};
 let ready;
 (async()=>{size();label(T('rip'));pack.setAttribute('aria-label',T('rip'));
