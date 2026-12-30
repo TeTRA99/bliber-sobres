@@ -1,0 +1,41 @@
+{
+  "es": {
+    "title": "¡Te mandaron un sobre de figuritas!", "about": "Tócalo para abrirlo",
+    "rip": "Rasga el sobre", "wait": "Un momento…", "of": "{i} de {n}",
+    "from": "De {who}", "one": "1 figurita", "many": "{n} figuritas", "open": "Ábrelo",
+    "by": "Pintado por {who}", "paints": "Pinturas", "areas": "Zonas", "shine": "Brillo", "percent": "{n} %",
+    "all": "Todas", "next": "Siguiente", "again": "Volver a abrir", "yours": "¡Todas para ti!", "pack": "El sobre de {who}",
+    "save": "Guardar", "saved": "¡Guardada!", "done": "¡Lista!", "unsaved": "No se guardó", "file": "figurita",
+    "lean": "Mover con el teléfono", "nolean": "Aquí no se puede mover",
+    "broken": "Este sobre llegó incompleto. Pide que te lo manden otra vez",
+    "old": "Este navegador no puede mostrar las figuritas",
+    "offline": "No se pudieron traer las figuritas. Revisa la conexión", "retry": "Probar otra vez",
+    "play": "Disponible en Google Play", "apple": "Descargar en el App Store"
+  },
+  "en": {
+    "title": "You got a pack of picture cards!", "about": "Tap to open it",
+    "rip": "Tear it open", "wait": "Just a moment…", "of": "{i} of {n}",
+    "from": "From {who}", "one": "1 card", "many": "{n} cards", "open": "Open it",
+    "by": "Painted by {who}", "paints": "Paints", "areas": "Areas", "shine": "Shine", "percent": "{n}%",
+    "all": "See all", "next": "Next", "again": "Open again", "yours": "All for you!", "pack": "{who}’s pack",
+    "save": "Save", "saved": "Saved!", "done": "Done!", "unsaved": "Not saved", "file": "card",
+    "lean": "Move with your phone", "nolean": "It can’t move here",
+    "broken": "This pack arrived incomplete. Ask them to send it again",
+    "old": "This browser can’t show the cards",
+    "offline": "The cards could not be loaded. Check your connection", "retry": "Try again",
+    "play": "Get it on Google Play", "apple": "Download on the App Store"
+  },
+  "pt": {
+    "title": "Você ganhou um pacotinho de figurinhas!", "about": "Toque para abrir",
+    "rip": "Rasgue o pacotinho", "wait": "Um momento…", "of": "{i} de {n}",
+    "from": "De {who}", "one": "1 figurinha", "many": "{n} figurinhas", "open": "Abra",
+    "by": "Pintado por {who}", "paints": "Tintas", "areas": "Áreas", "shine": "Brilho", "percent": "{n}%",
+    "all": "Todas", "next": "Próxima", "again": "Abrir de novo", "yours": "Todas para você!", "pack": "O pacotinho de {who}",
+    "save": "Salvar", "saved": "Salva!", "done": "Pronto!", "unsaved": "Não foi salva", "file": "figurinha",
+    "lean": "Mover com o celular", "nolean": "Aqui não dá para mover",
+    "broken": "Este pacotinho chegou incompleto. Peça para mandarem de novo",
+    "old": "Este navegador não consegue mostrar as figurinhas",
+    "offline": "Não deu para carregar as figurinhas. Confira a conexão", "retry": "Tentar de novo",
+    "play": "Disponível no Google Play", "apple": "Baixar na App Store"
+  }
+}

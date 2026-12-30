@@ -1,0 +1,52 @@
+// Abre sobres de verdad en Chrome.   node --test pruebas/recorrido.test.mjs
+// Con FOTOS=/carpeta deja capturas.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { abrir, servir, pausa } from '../herramientas/chrome.mjs';
+const casos = JSON.parse(fs.readFileSync(new URL('casos.json', import.meta.url))), T = JSON.parse(fs.readFileSync(new URL('../herramientas/textos.json', import.meta.url)));
+const hasta = async (f, n = 160) => { for (let i = 0; i < n; i++) { if (await f()) return true; await pausa(50); } return false; };
+const con = async (op, f, cambiar) => { const s = await servir(cambiar), c = await abrir(op); try { await f(c, s); } finally { await c.cerrar(); s.cerrar(); } };
+const foto = (c, n) => process.env.FOTOS && c.foto(`${process.env.FOTOS}/${n}.png`);
+const de = (n, k) => casos.bien.find(x => x.sobre.c.length == k && (!n || x.sobre.n == n)) || casos.bien.find(x => x.sobre.c.length == k);
+
+describe('en Chrome', { concurrency: 4 }, () => {
+for (const [l, idioma, ancho, alto] of [['es', 'es-AR', 390, 844], ['en', 'en-US', 844, 390], ['pt', 'pt-BR', 360, 640], ['es', 'es-MX', 820, 1180]])
+  test(`${l}, ${ancho} × ${alto}: rasgar, pasar las cinco, abanico y volver`, () => con({ idioma, ancho, alto }, async (c, s) => {
+    const x = de(null, 5), t = T[l], nombre = `${l}-${ancho}`;
+    await c.ir(s.url + '#' + x.link); assert.ok(await c.lista());
+    assert.equal(await c.titulo(), t.rip); await pausa(300); await foto(c, nombre + '-1');
+    // Solo las láminas de este sobre.
+    const pedidos = [...new Set(s.pedidos.filter(f => f.startsWith('dibujos/')).map(f => f.split('/')[1]))].sort();
+    assert.deepEqual(pedidos, x.sobre.c.map(q => q[0]).sort());
+    await c.rasgar();
+    for (let i = 1; i <= 5; i++) { assert.ok(await hasta(async () => await c.titulo() == t.of.replace('{i}', i).replace('{n}', 5)), `carta ${i}: ${await c.titulo()}`); await pausa(800); if (i == 1 || i == 5) await foto(c, `${nombre}-${i + 1}`); await c.pasar(i % 2 ? -1 : 1); }
+    assert.ok(await c.E(`!document.getElementById('grid').hidden`)); await pausa(900); await foto(c, nombre + '-7');
+    const w = await c.E(`innerWidth`);
+    for (let i = 0; i < 5; i++) { const [q, , z] = await c.caja(`document.querySelectorAll('#grid button')[${i}]`); assert.ok(q >= -w * .03 && q + z <= w * 1.03, `carta ${i} afuera`); }
+    await c.tocar(c.boton(t.again)); assert.equal(await c.titulo(), t.rip);
+    assert.deepEqual(c.errores, []);
+  }));
+test('un sobre de una sola carta', () => con({}, async (c, s) => {
+  await c.ir(s.url + '#' + de(null, 1).link + '.'); await c.lista(); await c.rasgar();
+  assert.ok(await hasta(async () => await c.titulo() == '1 de 1')); assert.deepEqual((await c.botones()).slice(0, 2), ['Guardar', 'Todas']); assert.deepEqual(c.errores, []);
+}));
+test('link roto, otro formato y sin link', () => con({ idioma: 'fr-FR' }, async (c, s) => {
+  for (const [r, l] of [['', 'es'], ['en/', 'en'], ['pt/', 'pt']]) for (const m of [de(null, 5).link.slice(0, -3), 'b123', '%20']) { await c.ir(s.url + r + '#' + m); await c.lista(); assert.equal(await c.titulo(), T[l].broken); }
+  await c.ir(s.url + 'pt/'); assert.ok(await c.lista()); assert.equal(await c.titulo(), T.pt.rip); assert.deepEqual(c.errores, []);
+}));
+test('rasgarlo antes de que lleguen las láminas, y sin conexión', async () => {
+  await con({}, async (c, s) => {
+    await c.ir(s.url + '#' + de(null, 3).link); await hasta(() => c.E(`document.getElementById('pack').style.visibility==''&&document.getElementById('body').width==600`)); await c.rasgar();
+    assert.equal(await c.titulo(), T.es.wait); assert.ok(await hasta(async () => await c.titulo() == '1 de 3')); assert.deepEqual(c.errores, []);
+  }, async (f, b) => { if (f.startsWith('dibujos/')) await pausa(2500); return b; });
+  await con({}, async (c, s) => {
+    await c.ir(s.url + '#' + de(null, 3).link); assert.ok(await c.lista()); assert.equal(await c.titulo(), T.es.offline); assert.deepEqual(await c.botones(), [T.es.retry]);
+  }, (f, b) => { if (f.endsWith('linea.webp')) throw 0; return b; });
+});
+test('insignias: ninguna hasta que haya ficha, y a cada teléfono la suya', async () => {
+  const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', droide = 'Mozilla/5.0 (Linux; Android 11; Mi A3) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36';
+  const ver = async (ua, prender) => { let r; await con({ ua }, async (c, s) => { await c.ir(s.url); await c.lista(); r = await c.E(`[...document.querySelectorAll('.store')].map(a=>a.pathname)`); }, (f, b) => f == 'index.html' ? b.toString().replace(/("art":"\w+",)"play":[^,]*,"apple":[^,]*/, '$1' + (prender ? '"play":"/p","apple":"/a"' : '"play":null,"apple":null')) : b); return r; };
+  assert.deepEqual(await Promise.all([ver(ios, 1), ver(droide, 1), ver(ios, 0)]), [['/a'], ['/p'], []]);
+});
+});
