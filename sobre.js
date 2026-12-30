@@ -78,14 +78,17 @@ async function paint([,paper,paints,rare],[a,line,map,em,sheet]){
   const P=paints.map((p,i)=>p?{k:KIND(p),t:tiles[p],ramp:RAMP.test(p)&&a.span[i],c:hex(TONES[p]||(p[0]=='#'?p:'#ffffff'))}:{k:0,c:[255,255,255]});paints.forEach(p=>{if(p&&HOLO[p])holo=HOLO[p]});
   // Distancia al borde de cada zona con relieve, para inflarla como un globo.
   const R=17,d=new Float32Array(n);
-  for(let i=0;i<n;i++){const p=P[lab[i]-1];d[i]=p&&(p.k==1||p.k==2)?99:0}
-  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(d[i]){for(const[j,s]of[[i-1,1],[i-w,1],[i-w-1,1.41],[i-w+1,1.41]])d[i]=Math.min(d[i],lab[j]==lab[i]?d[j]+s:s)}}
-  for(let y=h-2;y>0;y--)for(let x=w-2;x>0;x--){const i=y*w+x;if(d[i]){for(const[j,s]of[[i+1,1],[i+w,1],[i+w+1,1.41],[i+w-1,1.41]])d[i]=Math.min(d[i],lab[j]==lab[i]?d[j]+s:s)}}
-  for(let i=0;i<n;i++){const u=Math.min(1,d[i]/R);d[i]=Math.sqrt(1-(1-u)**2)*R}
+  // Van sin listas adentro: son 600.000 puntos y un teléfono viejo lo nota.
+  let relief=false;for(let i=0;i<n;i++){const p=P[lab[i]-1];if(p&&(p.k==1||p.k==2)){d[i]=99;relief=true}}
+  if(relief){const near=(i,j,s)=>{const v=lab[j]==lab[i]?d[j]+s:s;if(v<d[i])d[i]=v};
+    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(d[i]){near(i,i-1,1);near(i,i-w,1);near(i,i-w-1,1.41);near(i,i-w+1,1.41)}}
+    for(let y=h-2;y>0;y--)for(let x=w-2;x>0;x--){const i=y*w+x;if(d[i]){near(i,i+1,1);near(i,i+w,1);near(i,i+w+1,1.41);near(i,i+w-1,1.41)}}
+    for(let i=0;i<n;i++)if(d[i]){const u=Math.min(1,d[i]/R);d[i]=Math.sqrt(1-(1-u)**2)*R}}
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,l=lab[i],p=P[l-1],q=i*4;
-    if(p){let c=p.c;if(p.t){const t=p.ramp?Math.max(0,Math.min(255,Math.round((y-p.ramp[0])/Math.max(1,p.ramp[1]-p.ramp[0])*255)))*1024:((y&255)*256+(x&255))*4;c=[p.t[t],p.t[t+1],p.t[t+2]]}
-      o[q]=c[0];o[q+1]=c[1];o[q+2]=c[2];o[q+3]=255;kind[i]=p.k*60}
-    else if(l){o[q]=o[q+1]=o[q+2]=o[q+3]=255}
+    if(p){if(p.t){const t=p.ramp?Math.max(0,Math.min(255,Math.round((y-p.ramp[0])/Math.max(1,p.ramp[1]-p.ramp[0])*255)))*1024:((y&255)*256+(x&255))*4;o[q]=p.t[t];o[q+1]=p.t[t+1];o[q+2]=p.t[t+2]}
+      else{o[q]=p.c[0];o[q+1]=p.c[1];o[q+2]=p.c[2]}
+      o[q+3]=255;kind[i]=p.k*60}
+    else if(l)o[q]=o[q+1]=o[q+2]=o[q+3]=255;
     let gx=0,gy=0;if(d[i]&&x>2&&x<w-3&&y>2&&y<h-3){gx=(d[i-3]-d[i+3])/6;gy=(d[i-3*w]-d[i+3*w])/6}
     rel[q]=128+Math.max(-1,Math.min(1,gx/1.6))*127;rel[q+1]=128+Math.max(-1,Math.min(1,gy/1.6))*127;rel[q+3]=255}
   const flat=cv(w,h),fx=flat.getContext('2d');fx.putImageData(col,0,0);fx.drawImage(line,0,0,w,h);
@@ -96,7 +99,7 @@ async function paint([,paper,paints,rare],[a,line,map,em,sheet]){
     if(el){g.beginPath();el.s.forEach(([x,y])=>g.lineTo(x,y));g.clip()}g.drawImage(from,0,0,w,h);g.restore()};
   const cut=(from,loose)=>{const c=cv(W,H),g=c.getContext('2d');if(loose)a.loose.forEach(e=>place(g,from,e));else{const b=cv(w,h),x=b.getContext('2d');x.drawImage(from,0,0);x.globalCompositeOperation='destination-out';a.loose.forEach(e=>{x.beginPath();e.s.forEach(([u,v])=>x.lineTo(u,v));x.closePath();x.fill();x.lineWidth=4;x.stroke()});place(g,b)}return c};
   const rim=c=>{const s=cv(W,H),g=s.getContext('2d');g.drawImage(c,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#fff';g.fillRect(0,0,W,H);const r=cv(W,H),x=r.getContext('2d');for(let k=0;k<28;k++)x.drawImage(s,Math.cos(k*Math.PI/14)*10,Math.sin(k*Math.PI/14)*10);x.drawImage(c,0,0);return r};
-  const raw=(arr,one)=>{const im=new ImageData(w,h);for(let i=0;i<n;i++){const q=i*4;if(one){im.data[q]=im.data[q+1]=im.data[q+2]=arr[i];im.data[q+3]=255}else im.data.set(arr.subarray(q,q+4),q)}const c=cv(w,h);c.getContext('2d').putImageData(im,0,0);return c};
+  const raw=(arr,one)=>{const im=new ImageData(w,h),u=im.data;if(one)for(let i=0;i<n;i++){const q=i*4;u[q]=u[q+1]=u[q+2]=arr[i];u[q+3]=255}else u.set(arr);const c=cv(w,h);c.getContext('2d').putImageData(im,0,0);return c};
   const both=(from)=>{const c=cv(W,H),g=c.getContext('2d');g.drawImage(cut(from,false),0,0);return c};
   const soft=c=>{const s=cv(50,62),g=s.getContext('2d');g.drawImage(c,2,2,46,58);return s};
   const fig=rim(cut(flat,false));
@@ -154,21 +157,22 @@ void main(){
   float m=d.a*step(.0,.5-abs(z.x));d.rgb+=(m-d.rgb)*g;
   o=d;}`;
 let prog,U={},flakes=null;
-function light(){const sh=(k,s)=>{const x=gl.createShader(k);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
+function light(){if(gl.isContextLost()){lost=true;return}const sh=(k,s)=>{const x=gl.createShader(k);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
   prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const at=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);
   ['t','time','rare','h0','h1','h2'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));['bg','fig','loo','frm','rel','kin','lkin','sf','sl','fl'].forEach((n,i)=>gl.uniform1i(gl.getUniformLocation(prog,n),i));flk=up(flakes,true,true);shown=-1;texs=[]}
 // Si el teléfono se queda sin memoria suelta los dibujos: se arman otra vez.
-glc.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});glc.addEventListener('webglcontextrestored',()=>{light();lost=false});
+glc.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;losses++});glc.addEventListener('webglcontextrestored',()=>{lost=false;light();redraw()});
 const up=(src,near,wrap)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
   const w=wrap?gl.REPEAT:gl.CLAMP_TO_EDGE;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,w);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,w);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,near?gl.NEAREST:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,near?gl.NEAREST:gl.LINEAR);return t};
-let flk,shown=-1,texs=[],lost=false;
+let flk,shown=-1,texs=[],lost=false,losses=0;
 function draw(i,tx,ty){if(lost)return;const c=cards[i];
   if(shown!==i){texs.forEach(t=>gl.deleteTexture(t));gl.activeTexture(gl.TEXTURE0);texs=c.tex.map((s,k)=>up(s,k==5||k==6));shown=i;[...texs,flk].forEach((t,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t)});
     ['h0','h1','h2'].forEach((n,k)=>gl.uniform3fv(U[n],c.holo[k]))}
   gl.uniform2f(U.t,tx,ty);gl.uniform1f(U.rare,c.rare);gl.uniform1f(U.time,calm?0:clock/1000);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
-const still=i=>{const c=cv(W,H);draw(i,0,0);c.getContext('2d').drawImage(glc,0,0);return c};
+const still=(i,c=cv(W,H))=>{const g=c.getContext('2d');draw(i,0,0);g.clearRect(0,0,W,H);g.drawImage(glc,0,0);return c};
+const redraw=()=>{faces.forEach((c,i)=>still(i,c));[...$('grid').querySelectorAll('canvas')].forEach((c,i)=>still(i,c));drawn=''};
 
 let cards=[],faces=[],now=0,mode='wait',tear=0,tilt=[0,0],aim=[0,0],slide=0,clock=0,seen=false,ringed=false;
 const PW=600,PH=860,CUT=112;
@@ -176,7 +180,7 @@ const stage=$('stage'),pack=$('pack'),deck=$('deck'),nav=$('nav');
 function size(){const r=stage.getBoundingClientRect(),ph=Math.min(r.height*.94,r.width*.84*PH/PW,680),ch=Math.min(r.height*.94,r.width*.86*H/W,700);
   const s=document.documentElement.style;s.setProperty('--ph',ph+'px');s.setProperty('--pw',ph*PW/PH+'px');s.setProperty('--ch',ch+'px');s.setProperty('--cw',ch*W/H+'px')}
 const saw=[];{let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;for(let x=0;x<=PW;x+=12)saw.push([x,CUT+(r()-.5)*13])}
-const SKINS=[['#0fb5b0','#2fe0d0','#12aeb8','#46ead2','#0f9fb0','#075e66'],['#e23b46','#ff7a73','#e8434e','#ff8d80','#cf2f3f','#7d1420'],['#6a35c9','#a678ff','#7440d4','#b48cff','#5b2ab5','#351374'],['#1f62e0','#5fa0ff','#2a6fe8','#74b0ff','#1a55cc','#0c2f7d'],['#3fa01f','#8ddc4f','#4cae28','#9fe765','#35901a','#1d5a0c']];
+const SKINS=[['#0fb5b0','#2fe0d0','#12aeb8','#46ead2','#0f9fb0','#075e66'],['#ec3f94','#ff8cc6','#f052a2','#ff9fd0','#d92e82','#84124c'],['#6a35c9','#a678ff','#7440d4','#b48cff','#5b2ab5','#351374'],['#1f62e0','#5fa0ff','#2a6fe8','#74b0ff','#1a55cc','#0c2f7d'],['#3fa01f','#8ddc4f','#4cae28','#9fe765','#35901a','#1d5a0c']];
 function packArt(tone,count,text){
   const S=SKINS[tone]||SKINS[0],c=cv(PW,PH),g=c.getContext('2d');
   // Bordes prensados en zigzag, arriba y abajo.
@@ -266,7 +270,12 @@ function pick(i,b){const q=b.getBoundingClientRect(),{w,turn}=spots[i];show(i);s
 function restart(){for(const e of[pack,deck,$('strip')])e.getAnimations().forEach(a=>a.cancel());mode='wait';burst++;$('bits').hidden=true;tear=0;now=0;seen=ringed=false;aim=[0,0];held=null;
   nav.replaceChildren();$('grid').hidden=true;deck.hidden=false;pack.hidden=false;deck.style.transform='scale(.72)';lay();$('hand').style.display='';wrap();ribbon();label(T('rip'));store()}
 // La especial va última en el sobre, para que sea la sorpresa.
-async function build(){const c=[],all=[...recipe].sort((x,y)=>(x[3]?1:0)-(y[3]?1:0)),got=await Promise.all(all.map(load));for(const[i,r]of all.entries())c.push(await paint(r,got[i]));cards=c;shown=-1;faces=c.map((_,i)=>still(i));now=0;stackUp()}
+async function build(){const c=[],all=[...recipe].sort((x,y)=>(x[3]?1:0)-(y[3]?1:0)),got=await Promise.all(all.map(load));
+  // Entre carta y carta se deja respirar a la pantalla: el sobre se ve y se mueve.
+  const breathe=()=>new Promise(r=>setTimeout(r,30));
+  for(const[i,r]of all.entries()){await breathe();c.push(await paint(r,got[i]))}
+  const f=[],before=losses;for(const i of c.keys()){await breathe();cards=c;f.push(still(i));cards=[]}
+  cards=c;shown=-1;faces=f;if(losses!=before&&!lost)redraw();now=0;stackUp()}
 // Guardar: la carta sola, en un PNG, con el nombre de la app abajo.
 async function picture(i){const c=cv(1000,1330),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1000,1330);g.fillStyle='#ffc933';g.fillRect(40,40,920,1130);
   g.save();g.shadowColor='#7a4a0070';g.shadowBlur=30;g.shadowOffsetY=12;g.drawImage(faces[i],92,75,848*.96,1060);g.restore();

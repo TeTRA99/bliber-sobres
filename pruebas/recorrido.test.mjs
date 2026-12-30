@@ -44,6 +44,14 @@ test('rasgarlo antes de que lleguen las láminas, y sin conexión', async () => 
     await c.ir(s.url + '#' + de(null, 3).link); assert.ok(await c.lista()); assert.equal(await c.titulo(), T.es.offline); assert.deepEqual(await c.botones(), [T.es.retry]);
   }, (f, b) => { if (f.endsWith('linea.webp')) throw 0; return b; });
 });
+test('si el teléfono suelta los gráficos, las cartas vuelven', () => con({ antes: `const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){const r=g.call(this,t,o);if(t=='webgl2'){window.suelta=r.getExtension('WEBGL_lose_context');suelta.loseContext()}return r}` }, async (c, s) => {
+  const lleno = `[...document.querySelectorAll('#deck .card canvas')].map(k=>{const q=document.createElement('canvas');q.width=q.height=1;const g=q.getContext('2d');g.drawImage(k,400,300,1,1,0,0,1,1);return g.getImageData(0,0,1,1).data[3]})`;
+  await c.ir(s.url + '#' + de(null, 5).link);
+  assert.ok(await c.lista());
+  assert.deepEqual(await c.E(lleno), [0, 0, 0, 0, 0]);
+  await c.E(`suelta.restoreContext()`); assert.ok(await hasta(async () => (await c.E(lleno)).every(a => a == 255)));
+  assert.deepEqual(c.errores.filter(e => !/CONTEXT_LOST/.test(e)), []);
+}));
 test('insignias: ninguna hasta que haya ficha, y a cada teléfono la suya', async () => {
   const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', droide = 'Mozilla/5.0 (Linux; Android 11; Mi A3) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36';
   const ver = async (ua, prender) => { let r; await con({ ua }, async (c, s) => { await c.ir(s.url); await c.lista(); r = await c.E(`[...document.querySelectorAll('.store')].map(a=>a.pathname)`); }, (f, b) => f == 'index.html' ? b.toString().replace(/("art":"\w+",)"play":[^,]*,"apple":[^,]*/, '$1' + (prender ? '"play":"/p","apple":"/a"' : '"play":null,"apple":null')) : b); return r; };
