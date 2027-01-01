@@ -72,4 +72,34 @@ test('insignias: ninguna hasta que haya ficha, y a cada teléfono la suya', asyn
   const ver = async (ua, prender) => { let r; await con({ ua }, async (c, s) => { await c.ir(s.url); await c.lista(); r = await c.E(`[...document.querySelectorAll('.store')].map(a=>a.pathname)`); }, (f, b) => f == 'index.html' ? b.toString().replace(/("art":"\w+",)"play":[^,]*,"apple":[^,]*/, '$1' + (prender ? '"play":"/p","apple":"/a"' : '"play":null,"apple":null')) : b); return r; };
   assert.deepEqual(await Promise.all([ver(ios, 1), ver(droide, 1), ver(ios, 0)]), [['/a'], ['/p'], []]);
 });
+// «Guardar en el álbum»: a dónde va cada teléfono, y que nunca quede una pantalla de error.
+const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', DROIDE = 'Mozilla/5.0 (Linux; Android 11; Mi A3) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36';
+// En vez de irse, la página anota a dónde: `location` no se puede cambiar, así que se cambia el programa.
+const anota = (f, b) => f == 'sobre.js' ? b.toString().replaceAll('location.href=', 'window.va=') : b;
+test('guardar, en Android: la app o, si no está, esta misma página', () => con({ ua: DROIDE }, async (c, s) => {
+  const x = de(null, 3).link;
+  for (const [q, esquema, paquete] of [['', 'bliber-painttime', 'com.bliber.painttime'], ['?dev', 'bliber-painttime-dev', 'com.bliber.painttime.dev']]) {
+    await c.ir(s.url + 'en/' + q + '#' + x + '.'); assert.ok(await c.lista()); await c.tocar(c.boton(T.es.keep));
+    const va = await c.E('va'), vuelve = decodeURIComponent(va.match(/S\.browser_fallback_url=([^;]+);end$/)[1]);
+    assert.ok(va.startsWith(`intent://sobre/${x}#Intent;scheme=${esquema};package=${paquete};S.`), va);
+    assert.equal(vuelve, `${s.url}en/?sin${q && '&dev'}#${x}`);
+    // Volvió: lo dice, y el sobre se abre igual.
+    await c.ir(vuelve); assert.ok(await c.lista()); assert.equal(await c.E(`document.getElementById('keep').textContent`), T.es.noapp); assert.deepEqual(await c.botones(), []);
+    assert.equal(await c.E('location.href'), `${s.url}en/${q}#${x}`); await foto(c, 'guardar-sin-app');
+  }
+  await c.rasgar(); assert.ok(await hasta(async () => await c.titulo() == '1 de 3')); assert.deepEqual(c.errores, []);
+}, anota));
+test('guardar, en iPhone: pregunta antes', () => con({ ua: IOS }, async (c, s) => {
+  const x = de(null, 1).link;
+  await c.ir(s.url + '#' + x); assert.ok(await c.lista()); await foto(c, 'guardar-1'); await c.tocar(c.boton(T.es.keep));
+  assert.equal(await c.E(`window.va||''`), ''); await foto(c, 'guardar-2'); assert.deepEqual((await c.botones()).slice(0, 2), [T.es.yes, T.es.no]);
+  await c.tocar(c.boton(T.es.yes)); assert.equal(await c.E('va'), 'bliber-painttime://sobre/' + x);
+  await c.tocar(c.boton(T.es.no)); assert.equal(await c.E(`document.getElementById('keep').textContent`), T.es.noapp);
+  await c.ir(s.url + '#' + x); assert.ok(await c.lista()); await c.rasgar(); assert.ok(await hasta(async () => await c.titulo() == '1 de 1')); await pausa(600); await c.tocar(c.boton(T.es.all)); await pausa(900);
+  assert.ok((await c.botones()).includes(T.es.keep)); await foto(c, 'guardar-3'); assert.deepEqual(c.errores, []);
+}, anota));
+test('sin botón de guardar: en una computadora, sin link, adentro de otra app y si lo mandó la app', async () => {
+  const x = de(null, 1).link, ver = (ua, q) => new Promise(async r => con({ ua }, async (c, s) => { await c.ir(s.url + q); await c.lista(); r(await c.E(`!!document.getElementById('keep')`)); }));
+  assert.deepEqual(await Promise.all([ver(undefined, '#' + x), ver(IOS, ''), ver(DROIDE.replace('Mi A3)', 'Mi A3; wv)'), '#' + x), ver(DROIDE, '?ver#' + x), ver(IOS, '?ver#' + x), ver(IOS, '#' + x)]), [false, false, false, false, false, true]);
+});
 });

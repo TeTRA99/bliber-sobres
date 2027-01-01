@@ -18,6 +18,12 @@ ningún servidor, y la página no pide nada a otros sitios.
   son `LOOK` en `sobre.js`, iguales a `ShineLook` en `card_art.dart` de la app, y el
   programa que las pinta (`FS`), igual a `shaders/card.frag`. Los colores de las
   cartas claras son `CLEAR`. Para comparar las dos: `herramientas/cartas.mjs`.
+- «Guardar en el álbum» sale solo en un teléfono o una tableta, y abre la app con
+  `bliber-painttime://sobre/CODIGO`. En Android, si no está, el navegador vuelve a
+  esta misma página (`?sin`), que lo dice; un iPhone pondría un cartel de error, así
+  que ahí se pregunta antes. Un link con `?dev` abre la app que se instala a mano
+  (`bliber-painttime-dev`), y uno con `?ver` es el que la app mandó a abrir acá
+  porque trae algo que no conoce: no ofrece guardarlo.
 - `herramientas/ajustes.json`: la dirección y las fichas de las tiendas. La
   insignia de cada tienda sale cuando su ficha está puesta ahí.
 

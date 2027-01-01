@@ -272,9 +272,29 @@ function ribbon(){ // la tira de arriba: lo que ya se soltó se levanta y se enr
 // cuando la ficha es pública (herramientas/ajustes.json). A cada teléfono, la suya.
 const store=()=>{const ua=navigator.userAgent,mine=/android/i.test(ua)?'play':/iphone|ipad|ipod/i.test(ua)||(/macintosh/i.test(ua)&&navigator.maxTouchPoints>1)?'apple':null;
   for(const s of['apple','play']){if(!D[s]||(mine&&mine!=s))continue;const a=document.createElement('a');a.className='store';a.href=D[s];a.target='_blank';a.rel='noopener';const i=new Image;i.src=D.root+`tiendas/${s}-${L}.${s=='play'?'png':'svg'}`;i.alt=T(s);a.append(i);nav.append(a)}
-  lean()};
+  keeper('w');lean()};
 const label=(t)=>{$('title').textContent=t;$('say').textContent=t};
 const button=(t,f,cls='')=>{const b=document.createElement('button');b.className='b '+cls;b.textContent=t;b.onclick=f;nav.append(b);return b};
+// «Guardar en el álbum»: el sobre pasa a Paint Time!, si está en este teléfono. Se
+// llega por una dirección de la app, y a quien no la tiene le queda la página como
+// estaba, con un renglón que lo dice. `?dev` es de la app que se instala a mano,
+// que tiene la suya; `?ver`, de un sobre que la app mandó a abrir acá.
+const Q=new URLSearchParams(location.search),APP=Q.has('dev')?['bliber-painttime-dev','com.bliber.painttime.dev']:['bliber-painttime','com.bliber.painttime'];
+let noapp=Q.has('sin');if(noapp){Q.delete('sin');history.replaceState(null,'',location.pathname+(Q.size?'?'+[...Q.keys()].join('&'):'')+location.hash)}
+const phone=()=>{const ua=navigator.userAgent;
+  // Adentro de otra app (Instagram, Facebook) una dirección así da una pantalla de error.
+  if(/; wv\)|FBA[NV]|Instagram|Line\//.test(ua))return null;
+  return/android/i.test(ua)?'android':/iphone|ipad|ipod/i.test(ua)||(/macintosh/i.test(ua)&&navigator.maxTouchPoints>1)?'ios':null};
+function keeper(cls=''){if(!linked||Q.has('ver')||!phone())return;
+  const box=document.createElement('div'),put=(...k)=>box.replaceChildren(...k),note=t=>{const p=document.createElement('p');p.textContent=T(t);return p};
+  box.id='keep';nav.append(box);if(noapp)return put(note('noapp'));
+  const code=location.hash.slice(1).match(/^[0-9A-Za-z]+/)[0],link=`://sobre/${code}`;
+  const droid=()=>{const back=location.origin+location.pathname+'?sin'+(Q.has('dev')?'&dev':'')+'#'+code;
+    location.href=`intent${link}#Intent;scheme=${APP[0]};package=${APP[1]};S.browser_fallback_url=${encodeURIComponent(back)};end`};
+  // Un iPhone sin la app pone un cartel de «dirección no válida», y no hay forma de
+  // saberlo antes: se pregunta.
+  const ask=()=>put(note('ask'),button(T('yes'),()=>location.href=APP[0]+link),button(T('no'),()=>{noapp=true;put(note('noapp'))},'w'));
+  put(button(T('keep'),phone()=='android'?droid:ask,cls))}
 // Papelitos con los colores del sobre: saltan de la rasgadura, caen y se van.
 let burst=0;
 function confetti(el=pack){if(calm)return;const c=$('bits'),g=c.getContext('2d'),q=Math.min(2,devicePixelRatio||1),r=el.getBoundingClientRect(),w=innerWidth,h=innerHeight,me=++burst;
@@ -316,7 +336,7 @@ function fan(){const g=$('grid'),big=parseFloat(document.documentElement.style.g
 // y la de arriba sigue desde donde la soltó el dedo, enderezándose.
 function all(x=0){const g=$('grid'),from=deck.getBoundingClientRect(),cw=from.width,top=now,[ta,tb]=tilt;if(deck.children[now]?.firstChild===glc)glc.replaceWith(faces[now]);mode='all';ringed=true;deck.hidden=true;g.hidden=false;
   g.replaceChildren(...cards.map((c,i)=>{const b=document.createElement('button');b.setAttribute('aria-label',c.name);const k=cv(W,H);k.getContext('2d').drawImage(faces[i],0,0);b.append(k);b.onclick=()=>pick(i,b);return b}));
-  label(who?T('pack',{who}):T('yours'));nav.replaceChildren();button(T('again'),restart,'w');
+  label(who?T('pack',{who}):T('yours'));nav.replaceChildren();keeper();button(T('again'),restart,'w');
   size();fan();if(calm)return;const r=stage.getBoundingClientRect(),dx=from.left+from.width/2-r.left-r.width/2,dy=from.top+from.height/2-r.top-r.height/2,ms=850;
   [...g.children].forEach((b,i)=>{const p=spots[i],k=(i-top+N())%N(),q=Math.min(k,4),z=cw*p.z/p.w,me=i==top;
     const pose=(x,y,z,u,v,t,s,a,c)=>`translate(-50%,-50%) translate(${x}px,${y}px) scale(${z}) translate(${u}%,${v}%) rotate(${t}deg) scale(${s}) perspective(1100px) rotateY(${a}deg) rotateX(${c}deg)`;
