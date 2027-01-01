@@ -10,7 +10,7 @@
 html,body{height:100%}
 body{margin:0;color-scheme:light;background:#ffc933;color:#3a1a63;font:500 18px/1.35 Fredoka,"Trebuchet MS",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #rays{position:fixed;inset:-60vmax;background:repeating-conic-gradient(#ffd75c 0 9deg,#ffc933 9deg 18deg)}
-main{position:relative;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:14px 16px 18px;gap:8px}
+main{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:14px 16px 18px;gap:8px}
 h1{margin:0;text-align:center;font-weight:600;font-size:clamp(26px,7vw,40px);line-height:1.05;min-height:1.05em}
 #stage{position:relative;perspective:1100px;touch-action:none}
 #pack,#deck{position:absolute;left:50%;top:50%}

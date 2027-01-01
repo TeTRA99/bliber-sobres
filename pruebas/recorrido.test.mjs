@@ -79,7 +79,7 @@ const anota = (f, b) => f == 'sobre.js' ? b.toString().replaceAll('location.href
 test('guardar, en Android: la app o, si no está, esta misma página', () => con({ ua: DROIDE }, async (c, s) => {
   const x = de(null, 3).link;
   for (const [q, esquema, paquete] of [['', 'bliber-painttime', 'com.bliber.painttime'], ['?dev', 'bliber-painttime-dev', 'com.bliber.painttime.dev']]) {
-    await c.ir(s.url + 'en/' + q + '#' + x + '.'); assert.ok(await c.lista()); await c.tocar(c.boton(T.es.keep));
+    await c.ir(s.url + 'en/' + q + '#' + x + '.'); assert.ok(await c.lista()); await pausa(1000); await c.tocar(c.boton(T.es.keep));
     const va = await c.E('va'), vuelve = decodeURIComponent(va.match(/S\.browser_fallback_url=([^;]+);end$/)[1]);
     assert.ok(va.startsWith(`intent://sobre/${x}#Intent;scheme=${esquema};package=${paquete};S.`), va);
     assert.equal(vuelve, `${s.url}en/?sin${q && '&dev'}#${x}`);
@@ -91,7 +91,9 @@ test('guardar, en Android: la app o, si no está, esta misma página', () => con
 }, anota));
 test('guardar, en iPhone: pregunta antes', () => con({ ua: IOS }, async (c, s) => {
   const x = de(null, 1).link;
-  await c.ir(s.url + '#' + x); assert.ok(await c.lista()); await foto(c, 'guardar-1'); await c.tocar(c.boton(T.es.keep));
+  await c.ir(s.url + '#' + x); assert.ok(await c.lista());
+  // El botón del sensor sale un rato después y corre a los demás.
+  await pausa(1000); await foto(c, 'guardar-1'); await c.tocar(c.boton(T.es.keep));
   assert.equal(await c.E(`window.va||''`), ''); await foto(c, 'guardar-2'); assert.deepEqual((await c.botones()).slice(0, 2), [T.es.yes, T.es.no]);
   await c.tocar(c.boton(T.es.yes)); assert.equal(await c.E('va'), 'bliber-painttime://sobre/' + x);
   await c.tocar(c.boton(T.es.no)); assert.equal(await c.E(`document.getElementById('keep').textContent`), T.es.noapp);
