@@ -27,6 +27,19 @@ for (const [l, idioma, ancho, alto] of [['es', 'es-AR', 390, 844], ['en', 'en-US
     await c.tocar(c.boton(t.again)); assert.equal(await c.titulo(), t.rip);
     assert.deepEqual(c.errores, []);
   }));
+test('un sobre del álbum: las comunes primero, cada brillo con su material y nada de más', () => con({}, async (c, s) => {
+  const x = casos.bien.find(x => x.link[0] == 'b' && x.sobre.c.some(q => q[3] == 'galaxy') && x.sobre.c.some(q => !q[3])), n = x.sobre.c.length;
+  await c.ir(s.url + '#' + x.link); assert.ok(await c.lista()); assert.equal(await c.titulo(), T.es.rip);
+  const TILE = { rainbow: 'grano', gold: 'grano', mermaid: 'grano', galaxy: 'galaxia', diamond: 'diamante' };
+  assert.deepEqual([...new Set(s.pedidos.filter(f => f.startsWith('brillos/')))].sort(), [...new Set(x.sobre.c.filter(q => q[3]).map(q => `brillos/${TILE[q[3]]}.webp`))].sort());
+  const nombre = d => JSON.parse(fs.readFileSync(new URL(`../dibujos/${d}/datos.json`, import.meta.url))).name.es, orden = [...x.sobre.c].sort((p, q) => !!p[3] - !!q[3]).map(q => nombre(q[0]));
+  await c.rasgar();
+  for (let i = 1; i <= n; i++) {
+    assert.ok(await hasta(async () => await c.titulo() == `${i} de ${n}`), await c.titulo()); assert.equal(await c.E(`document.getElementById('say').textContent`), orden[i - 1]);
+    await pausa(800); await foto(c, `album-${i}`); await c.pasar(-1);
+  }
+  assert.ok(await c.E(`!document.getElementById('grid').hidden`)); await pausa(900); await foto(c, 'album-todas'); assert.deepEqual(c.errores, []);
+}));
 test('un sobre de una sola carta', () => con({}, async (c, s) => {
   await c.ir(s.url + '#' + de(null, 1).link + '.'); await c.lista(); await c.rasgar();
   assert.ok(await hasta(async () => await c.titulo() == '1 de 1')); assert.deepEqual((await c.botones()).slice(0, 2), ['Guardar', 'Todas']); assert.deepEqual(c.errores, []);

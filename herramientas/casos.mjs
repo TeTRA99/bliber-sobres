@@ -1,5 +1,5 @@
-// Suma sobres a pruebas/casos.json hasta que cada dibujo, papel, color y
-// material de numeros.json salga en alguno. Los que ya están no se tocan: son
+// Suma sobres a pruebas/casos.json hasta que cada dibujo, papel, color, material
+// y brillo de numeros.json salga en alguno. Los que ya están no se tocan: son
 // los links congelados que la página y la app tienen que leer para siempre.
 //     node herramientas/casos.mjs
 import fs from 'node:fs';
@@ -25,6 +25,25 @@ while (dibujos.length || papeles.length || pinturas.length) {
   const sobre = { n: nombres[vuelta % nombres.length], k: vuelta % 5, c };
   casos.bien.push({ link: encode(sobre), sobre });
   vuelta++;
+}
+// Los del álbum, en formato «b»: cada brillo sobre cada lugar del sobre, comunes
+// en el medio, uno solo, uno sin ninguna especial y los dibujos de más zonas.
+const brillo = (i, q) => (i + q) % 6 ? I.b[(i + q) % 6 - 1] : 0;
+const conBrillo = new Set(casos.bien.flatMap(x => x.sobre.c.map(y => y[3])).filter(s => typeof s == 'string'));
+if (I.b.some(s => !conBrillo.has(s))) {
+  const zonas = (d, v) => Array.from({ length: I.z[I.d.indexOf(d)] }, (_, i) => i % 7 == 6 ? null : todas[(v * 29 + i * 11) % todas.length]);
+  const carta = (d, v, s) => [d, I.p[v % I.p.length], zonas(d, v), s];
+  const sobres = Array.from({ length: 6 }, (_, i) => Array.from({ length: 5 }, (_, q) => carta(I.d[(i * 5 + q) % I.d.length], i * 5 + q, brillo(i, q))));
+  sobres.push([carta('beach_sun', 31, I.b[1])], [carta('beach_crab', 32, 0), carta('frames_frog', 33, 0)]);
+  sobres.push(Array.from({ length: 5 }, (_, q) => carta('holidays_santa', 34 + q, I.b[q])));
+  for (const [i, c] of sobres.entries()) {
+    const sobre = { n: nombres[i % nombres.length], k: i % 5, c };
+    casos.bien.push({ link: encode(sobre), sobre });
+  }
+  // Rotos: cortado, con la letra de otro formato y con un brillo que no existe.
+  const b = casos.bien.find(x => x.link[0] == 'b').link, a = casos.bien.find(x => x.link[0] == 'a').link;
+  const raro = createRequire(import.meta.url)('../codigo.js')({ ...I, b: [...Array(254).fill(''), 'otro'] }).encode({ n: '', k: 0, c: [carta('animals_lion', 1, 'otro')] });
+  casos.mal.push('b', 'b0', b.slice(0, -1), b.slice(0, -5), b + 'z', 'a' + b.slice(1), 'b' + a.slice(1), 'c' + b.slice(1), b.slice(0, 7) + (b[7] == 'x' ? 'y' : 'x') + b.slice(8), raro, 'b' + 'z'.repeat(1000));
 }
 if (!casos.mal.length) {
   const l = casos.bien[1].link;

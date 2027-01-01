@@ -15,14 +15,28 @@ test('los links congelados se leen y se escriben igual', () => {
     assert.match(link, /^[0-9A-Za-z]+$/);
   }
 });
+test('los links de antes del álbum son los mismos, uno por uno', () => {
+  // La huella de los 21 primeros, los que se congelaron con la página.
+  const antes = casos.bien.filter(x => x.link[0] == 'a');
+  assert.equal(antes.length, 21);
+  assert.equal(createHash('sha256').update(JSON.stringify(antes)).digest('hex').slice(0, 16), 'ed8818a7fab2d948');
+});
+test('un sobre no mezcla los dos formatos', () => {
+  const z = Array(10).fill(null), c = s => ['animals_lion', 'sky', z, s];
+  assert.equal(encode({ n: '', k: 0, c: [c(0), c(1)] })[0], 'a');
+  assert.equal(encode({ n: '', k: 0, c: [c(0), c('gold')] })[0], 'b');
+  assert.throws(() => encode({ n: '', k: 0, c: [c(1), c('gold')] }));
+  assert.throws(() => encode({ n: '', k: 0, c: [c('plata')] }));
+});
 test('cada número está en algún link congelado', () => {
   // Si falla después de sumar algo: node herramientas/casos.mjs
   const v = new Set(casos.bien.flatMap(x => x.sobre.c.flatMap(([d, p, z]) => ['d' + d, 'p' + p, ...z.map(q => 'q' + q)])));
-  for (const [m, l] of [['d', I.d], ['p', I.p], ['q', [...I.c, ...I.m]]]) for (const x of l) assert.ok(v.has(m + x), x);
+  for (const x of casos.bien.flatMap(x => x.sobre.c)) v.add('b' + x[3]);
+  for (const [m, l] of [['d', I.d], ['p', I.p], ['q', [...I.c, ...I.m]], ['b', I.b]]) for (const x of l) assert.ok(v.has(m + x), x);
 });
 test('las listas no repiten ni se pasan', () => {
-  for (const k of 'dpcm') assert.equal(new Set(I[k]).size, I[k].length);
-  assert.ok(I.c.length <= 127 && I.m.length <= 128 && I.p.length <= 255 && I.d.length <= 255);
+  for (const k of 'dpcmb') assert.equal(new Set(I[k]).size, I[k].length);
+  assert.ok(I.c.length <= 127 && I.m.length <= 128 && I.p.length <= 255 && I.d.length <= 255 && I.b.length <= 255);
   assert.ok(I.z.length == I.d.length && I.mapa.length == I.d.length && Math.max(...I.z) <= 84);
 });
 test('un link roto no abre otra cosa', () => {

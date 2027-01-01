@@ -7,11 +7,17 @@ ningún servidor, y la página no pide nada a otros sitios.
 
 - `/`, `/en/` y `/pt/`: la misma página con la tarjeta del chat en cada idioma.
   Al abrirla se ve en el idioma del teléfono, si es uno de los tres.
-- `codigo.js`: el link. `sobre.js` y `sobre.css`: la página.
-- `numeros.json`: el número de cada dibujo, papel, color y material dentro del
-  link. **Nunca se reordena ni se borra nada; lo nuevo va al final.**
+- `codigo.js`: el link, en sus dos formatos: «a», el de los sobres con sorteo, y
+  «b», el de los del álbum, que dice el brillo de cada figurita. Los dos se leen
+  siempre. `sobre.js` y `sobre.css`: la página.
+- `numeros.json`: el número de cada dibujo, papel, color, material y brillo dentro
+  del link. **Nunca se reordena ni se borra nada; lo nuevo va al final.**
 - `pruebas/casos.json`: links congelados que tienen que leerse siempre igual. La
   app usa los mismos en su prueba.
+- `brillos/`: lo que va detrás del dibujo en las figuritas con brillo. Sus colores
+  son `LOOK` en `sobre.js`, iguales a `ShineLook` en `card_art.dart` de la app, y el
+  programa que las pinta (`FS`), igual a `shaders/card.frag`. Los colores de las
+  cartas claras son `CLEAR`. Para comparar las dos: `herramientas/cartas.mjs`.
 - `herramientas/ajustes.json`: la dirección y las fichas de las tiendas. La
   insignia de cada tienda sale cuando su ficha está puesta ahí.
 

@@ -2,6 +2,8 @@
 
     uv run --with pillow --with numpy --with scipy herramientas/armar.py [carpeta de la app]
     python3 herramientas/armar.py --paginas      (solo los tres index.html)
+    uv run --with pillow herramientas/armar.py --brillos [carpeta de la app]
+                                                 (solo los fondos de los brillos)
 
 Los ajustes (dirección y fichas de las tiendas) están en ajustes.json. Una
 insignia se ve recién cuando la dirección de su ficha está puesta ahí.
@@ -10,7 +12,7 @@ import gzip, hashlib, json, re, struct, sys
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent.parent
-sobra = [a for a in sys.argv[1:] if a != '--paginas']
+sobra = [a for a in sys.argv[1:] if not a.startswith('--')]
 APP = Path(sobra[0] if sobra else AQUI.parent / 'PaintTime') / 'assets'
 ANCHO = 900
 ids = json.loads((AQUI / 'numeros.json').read_text())
@@ -64,6 +66,14 @@ def dibujo(d, zonas, mapa, paquete, x, sueltos):
     (AQUI / f'dibujos/{d}/datos.json').write_text(json.dumps(datos, ensure_ascii=False, separators=(',', ':')))
 
 
+def brillos():
+    from PIL import Image
+    # Lo que va detrás del dibujo en cada brillo, al tamaño de la app: el
+    # diamante tiene que caer justo sobre marca/destellos.webp.
+    for n, f in (('grano', 'fx_grain'), ('galaxia', 'magic_galaxy'), ('diamante', 'diamond_blue')):
+        guardar(Image.open(APP / f'materials/{f}.webp').convert('RGB'), f'brillos/{n}.webp', quality=88, method=6)
+
+
 def laminas():
     from concurrent.futures import ProcessPoolExecutor
     from PIL import Image
@@ -104,6 +114,7 @@ def laminas():
         guardar(i, f'marca/{n}.webp', quality=90, method=6)
     guardar(Image.open(APP / 'materials/fx_flakes.webp').convert('RGB').resize((512, 512), 0),
             'marca/destellos.webp', lossless=True)
+    brillos()
 
 
 def paginas():
@@ -113,10 +124,10 @@ def paginas():
     lisos = json.loads((AQUI / 'papeles/lisos.json').read_text())
     # La versión de las láminas: si cambia una, se piden de nuevo.
     h = hashlib.sha256()
-    for c in ('dibujos', 'pinturas', 'papeles', 'marca'):
+    for c in ('dibujos', 'pinturas', 'papeles', 'marca', 'brillos'):
         for f in sorted((AQUI / c).rglob('*.*')):
             h.update(f.read_bytes())
-    datos = dict(ids={k: ids[k] for k in 'dzpcm'}, solid=lisos, text=textos, art=h.hexdigest()[:8],
+    datos = dict(ids={k: ids[k] for k in 'dzpcmb'}, solid=lisos, text=textos, art=h.hexdigest()[:8],
                  play=ajustes['play'], apple=ajustes['apple'])
     for l, t in textos.items():
         raiz = '' if l == 'es' else '../'
@@ -131,6 +142,8 @@ def paginas():
 
 
 if __name__ == '__main__':
-    if '--paginas' not in sys.argv:
+    if '--brillos' in sys.argv:
+        brillos()
+    elif '--paginas' not in sys.argv:
         laminas()
     paginas()

@@ -21,6 +21,9 @@ dibujos = {x['id']: len(x['regions']) for p in catalogo['packs'] for x in p['dra
 papeles = re.findall(r"Paper\.\w+\('(\w+)'", (APP / 'lib/data/papers.dart').read_text())
 paleta = (APP / 'lib/data/palette.dart').read_text().split('];')[0]
 colores = ['#' + c.lower() for c in re.findall(r'Color\(0xFF([0-9A-Fa-f]{6})\)', paleta)]
+# Los brillos del álbum (CardShine). Una app de antes no los tiene.
+cartas = APP / 'lib/data/cards.dart'
+brillos = re.findall(r'^  (\w+)[,;]$', cartas.read_text().split('enum CardShine {')[1].split(';')[0] + ';', re.M) if cartas.exists() else []
 materiales = re.findall(r"^    '([a-z0-9_]+)',$", (APP / 'lib/data/materials.dart').read_text(), re.M)
 
 
@@ -32,7 +35,7 @@ mal = [d for d, z, m in zip(ids['d'], ids['z'], ids['mapa']) if d in dibujos and
 if mal:
     sys.exit(f'Cambiaron las zonas de dibujos ya numerados: {mal}. No se tocó nada.')
 
-for lista, todos, tope in (('p', papeles, 255), ('c', colores, 127), ('m', materiales, 128)):
+for lista, todos, tope in (('p', papeles, 255), ('c', colores, 127), ('m', materiales, 128), ('b', brillos, 255)):
     nuevos = [x for x in todos if x not in ids[lista]]
     ids[lista] += nuevos
     assert len(ids[lista]) <= tope, f'no entran más en «{lista}»'

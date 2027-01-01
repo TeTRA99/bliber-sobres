@@ -29,12 +29,27 @@ const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
 const TONES={metal_gold:'#e0ac1e',metal_silver:'#bcc3cb',metal_copper:'#c96b3a'},KIND=p=>p.startsWith('metal_')?1:p.startsWith('holo_')?2:p.startsWith('diamond_')?3:p.startsWith('glitter_')?4:0;
 const HOLO={holo_rainbow:['#ff5fa8','#ffe45c','#3fd8e8'],holo_pearl:['#ffc4e1','#c9f3e0','#c4dcff'],holo_mermaid:['#19c8b9','#7b5cf0','#ff6fc2']};
 const RAMP=/^ramp_/;
+// Los cinco brillos del álbum: la misma carta en otros colores, para que ninguno
+// parezca valer más. Es ShineLook, de card_art.dart en la app: lo que cambie acá
+// cambia allá. mat es el material de atrás, que va en lugar del papel (2 metal, 3
+// galaxia, 4 tornasol, 5 diamante), y tile, su textura, a z veces su tamaño.
+const LOOK={
+  rainbow:{edge:['#ff5fa8','#ffe45c','#3fd8e8','#8f7bff'],name:['#ff5fa8','#ffe45c','#3fd8e8','#8f7bff','#ff5fa8','#ffe45c','#3fd8e8'],across:true,ink:'#2a1248',tones:['#ff5fa8','#ffe45c','#3fd8e8'],glints:['#ffffff','#fff6c4'],mat:4,tile:'grano',z:1.6},
+  gold:{edge:['#c98500','#ffe9a0','#e0a012','#fff6cf'],name:['#ffee9a','#ffc928','#e08a00'],ink:'#4a2600',tones:['#9c6a06','#e0ac1e','#fff3b8'],glints:['#ffffff','#fff3b0'],mat:2,tile:'grano',z:1.6},
+  galaxy:{edge:['#5b32d6','#3fd8e8','#9a6bff','#ff5fd0'],name:['#9df0ff','#9a8bff','#ff6fd0'],ink:'#170a40',tones:['#7a4dff','#2fc8f0','#ff4fb4'],glints:['#ffffff','#ffe98a'],mat:3,tile:'galaxia',z:1.6},
+  mermaid:{edge:['#1fc4b4','#b6fff0','#a98bff','#ff9bd6'],name:['#a6ffec','#3fd9c6','#9a7bff'],ink:'#0b3450',tones:['#19c8b9','#7b5cf0','#ff6fc2'],glints:['#ffffff','#bffff2'],mat:4,tile:'grano',z:1.6},
+  diamond:{edge:['#6fb4f5','#ffffff','#8fd0ff','#e4f4ff'],name:['#d8f2ff','#7cc8ff','#3f8cf0'],ink:'#0c2c62',tones:['#8fe9ff','#ffc4f0','#fff3b0'],glints:['#ffffff','#ddf4ff'],mat:5,tile:'diamante',z:1}};
+// Los paquetes de color claro, por su color: los números, en el mismo tono más
+// oscuro, y la franja del paquete. Su «Pintado por…» va en violeta. Lo mismo está
+// en card_art.dart de la app (opción 3 de la lámina 103).
+const CLEAR={'#ffc928':{num:'#b57f00',strip:'#ffffff'},'#d4f23d':{num:'#719000',strip:'#ffc933'}};
 const tiles={},pixels=(img,w,h)=>{const c=cv(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);return x.getImageData(0,0,w,h).data};
 
 // Lo que va impreso en la carta: marco, nombre y el logo chiquito en un rincón.
 let toucan,name,mark;
 // Dos modelos: la común, con la tabla de cómo está pintada, y la especial, con
-// el dibujo entero y marco tornasol. Cuál toca lo dice la receta, no la pintura.
+// el dibujo entero y el marco de su brillo. Cuál toca lo dice la receta, no la
+// pintura: rare es 0, 1 (la de un link «a»: arcoíris sobre su papel) o un brillo.
 // El logo, con un borde blanco finito que lo engorda apenas.
 let stamp;
 function seal(){const w=212,h=Math.round(w*mark.height/mark.width),m=6,s=cv(w+m*2,h+m*2),g=s.getContext('2d'),r=cv(w+m*2,h+m*2),x=r.getContext('2d');
@@ -43,31 +58,32 @@ function seal(){const w=212,h=Math.round(w*mark.height/mark.width),m=6,s=cv(w+m*
 function dress(a,paints,rare){const frame=cv(W,H),g=frame.getContext('2d'),F=(px,f='Fredoka',w=600)=>`${w} ${px}px "${f}","Trebuchet MS",sans-serif`;
   const fit=(t,px,room,f,w)=>{do g.font=F(px,f,w);while(g.measureText(t).width>room&&--px>20);return px};
   const logo=(y,shade)=>{g.save();if(shade){g.shadowColor='#1a0b33c0';g.shadowBlur=10;g.shadowOffsetY=4}g.drawImage(stamp,W-40-stamp.width,y-stamp.height/2);g.restore()};
-  const used=new Set(paints.filter(p=>p)).size,tot=a.area.reduce((x,y)=>x+y,0),lit=Math.round(100*a.area.reduce((x,y,i)=>x+(paints[i]&&KIND(paints[i])?y:0),0)/tot),ink='#2a1248',by=who?T('by',{who}):'';
+  const used=new Set(paints.filter(p=>p)).size,tot=a.area.reduce((x,y)=>x+y,0),lit=Math.round(100*a.area.reduce((x,y,i)=>x+(paints[i]&&KIND(paints[i])?y:0),0)/tot),look=LOOK[rare]||LOOK.rainbow,ink=rare?look.ink:'#2a1248',light=CLEAR[a.color.toLowerCase()],by=who?T('by',{who}):'';
   const box=(x,y,w,h,q)=>{g.beginPath();g.roundRect(x,y,w,h,q)},say=(t,x,y,px,c,al='left',f='Fredoka',w=600)=>{g.font=F(px,f,w);g.fillStyle=c;g.textAlign=al;g.fillText(t,x,y);g.textAlign='left'};
   const emb=(x,y,q)=>{const k=q/Math.max(a.emb.width,a.emb.height);g.drawImage(a.emb,x-a.emb.width*k/2,y-a.emb.height*k/2,a.emb.width*k,a.emb.height*k)};
-  const rainbow=(x0,y0,x1,y1)=>{const l=g.createLinearGradient(x0,y0,x1,y1);['#ff5fa8','#ffe45c','#3fd8e8','#8f7bff','#ff5fa8','#ffe45c','#3fd8e8'].forEach((c,i)=>l.addColorStop(i/6,c));return l};
+  const even=(l,x0,y0,x1,y1)=>{const q=g.createLinearGradient(x0,y0,x1,y1);l.forEach((c,i)=>q.addColorStop(i/(l.length-1),c));return q};
+  const turning=(...at)=>even([...look.edge,...look.edge.slice(0,3)],...at);
   g.textBaseline='middle';
   if(!rare){ // común: nombre, ventana, paquete y tabla
     g.fillStyle=a.color;g.beginPath();g.roundRect(0,0,W,H,44);g.rect(34,98,W-68,518);g.fill('evenodd');
     g.fillStyle=ink;box(0,0,W,98,[44,44,0,0]);g.fill();const q=fit(a.name,62,W-340);say(a.name,46,52,q,'#fff');logo(51);
-    g.fillStyle='#ffc933';g.fillRect(34,610,W-68,56);say(a.pack,56,639,fit(a.pack,34,W-280),ink);
+    g.fillStyle=light?light.strip:'#ffc933';g.fillRect(34,610,W-68,56);say(a.pack,56,639,fit(a.pack,34,W-280),ink);
     g.fillStyle='#fff';g.beginPath();g.arc(W-112,612,70,0,7);g.fill();g.lineWidth=8;g.strokeStyle=ink;g.stroke();emb(W-112,612,100);
     const rows=[[T('paints'),used],[T('areas'),paints.length],[T('shine'),T('percent',{n:lit})]],gap=8,top=686,rh=70;
-    rows.forEach(([t,v],i)=>{const y=top+i*(rh+gap),m=y+rh/2+1;g.fillStyle=i%2?'#ffffffd8':'#fff';box(34,y,W-68,rh,16);g.fill();say(t,62,m,40,ink);say(v,W-62,m,50,a.color,'right')});
-    say(by,W/2,954,32,'#fff','center','Fredoka',500)}
-  else{ // especial: arte entero y marco tornasol
-    g.fillStyle=rainbow(0,0,W,H);g.beginPath();g.roundRect(0,0,W,H,44);g.roundRect(26,26,W-52,H-52,26);g.fill('evenodd');g.lineWidth=4;g.strokeStyle='#ffffffc0';box(26,26,W-52,H-52,26);g.stroke();box(3,3,W-6,H-6,42);g.stroke();
-    g.save();box(26,26,W-52,H-52,26);g.clip();const d=g.createLinearGradient(0,H-330,0,H);d.addColorStop(0,'#2a124800');d.addColorStop(.75,'#2a1248d0');d.addColorStop(1,'#2a1248f0');g.fillStyle=d;g.fillRect(0,H-330,W,330);g.restore();
+    rows.forEach(([t,v],i)=>{const y=top+i*(rh+gap),m=y+rh/2+1;g.fillStyle=i%2?'#ffffffd8':'#fff';box(34,y,W-68,rh,16);g.fill();say(t,62,m,40,ink);say(v,W-62,m,50,light?light.num:a.color,'right')});
+    say(by,W/2,954,32,light?ink:'#fff','center','Fredoka',500)}
+  else{ // especial: arte entero y el marco de su brillo
+    g.fillStyle=turning(0,0,W,H);g.beginPath();g.roundRect(0,0,W,H,44);g.roundRect(26,26,W-52,H-52,26);g.fill('evenodd');g.lineWidth=4;g.strokeStyle='#ffffffc0';box(26,26,W-52,H-52,26);g.stroke();box(3,3,W-6,H-6,42);g.stroke();
+    g.save();box(26,26,W-52,H-52,26);g.clip();const d=g.createLinearGradient(0,H-330,0,H);d.addColorStop(0,ink+'00');d.addColorStop(.75,ink+'d0');d.addColorStop(1,ink+'f0');g.fillStyle=d;g.fillRect(0,H-330,W,330);g.restore();
     const z=fit(a.pack,28,W-380),wd=g.measureText(a.pack).width;g.fillStyle=ink;box(46,50,wd+44,52,26);g.fill();say(a.pack,68,77,z,'#fff');logo(78,true);
-    g.save();g.translate(W-124,H-150);g.beginPath();for(let k=0;k<32;k++)g.lineTo(Math.cos(k*Math.PI/16)*(k%2?72:84),Math.sin(k*Math.PI/16)*(k%2?72:84));g.closePath();g.fillStyle=rainbow(-80,-80,80,80);g.fill();g.lineWidth=5;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(0,0,58,0,7);g.fill();emb(0,0,84);g.restore();
-    const t=a.name.toUpperCase(),q=fit(t,136,W-310,'Lilita One',400);g.font=F(q,'Lilita One',400);g.lineJoin='round';g.lineWidth=20;g.strokeStyle=ink;g.strokeText(t,58,H-166);g.lineWidth=8;g.strokeStyle='#fff';g.strokeText(t,58,H-166);g.fillStyle=rainbow(40,H-234,560,H-104);g.fillText(t,58,H-166);
+    g.save();g.translate(W-124,H-150);g.beginPath();for(let k=0;k<32;k++)g.lineTo(Math.cos(k*Math.PI/16)*(k%2?72:84),Math.sin(k*Math.PI/16)*(k%2?72:84));g.closePath();g.fillStyle=turning(-80,-80,80,80);g.fill();g.lineWidth=5;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(0,0,58,0,7);g.fill();emb(0,0,84);g.restore();
+    const t=a.name.toUpperCase(),q=fit(t,136,W-310,'Lilita One',400);g.font=F(q,'Lilita One',400);g.lineJoin='round';g.lineWidth=20;g.strokeStyle=ink;g.strokeText(t,58,H-166);g.lineWidth=8;g.strokeStyle='#fff';g.strokeText(t,58,H-166);g.fillStyle=look.across?even(look.name,40,H-234,560,H-104):even(look.name,0,H-166-q*.4,0,H-166+q*.36);g.fillText(t,58,H-166);
     say(by,62,H-72,34,'#fff','left','Fredoka',500)}
   return frame}
 
 // Lo que hay que bajar para una carta. Se pide para todas a la vez.
-function load([id,paper,paints]){const dir=`dibujos/${id}/`,flatPaper=D.solid[paper]||(paper=='grid'?'#ffffff':null);
-  return Promise.all([fetch(file(dir+'datos.json')).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}),pic(file(dir+'linea.webp')),pic(file(dir+'zonas.png')),pic(file(dir+'sticker.webp')),flatPaper?null:pic(file(`papeles/${paper}.webp`)),
+function load([id,paper,paints,rare]){const dir=`dibujos/${id}/`,flatPaper=D.solid[paper]||(paper=='grid'?'#ffffff':null),look=LOOK[rare];
+  return Promise.all([fetch(file(dir+'datos.json')).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}),pic(file(dir+'linea.webp')),pic(file(dir+'zonas.png')),pic(file(dir+'sticker.webp')),look?pic(file(`brillos/${look.tile}.webp`)):flatPaper?null:pic(file(`papeles/${paper}.webp`)),
     ...[...new Set(paints)].filter(p=>p&&p[0]!='#'&&!TONES[p]&&!HOLO[p]&&!tiles[p]).map(async p=>{tiles[p]=pixels(await pic(file(`pinturas/${p}.webp`)),256,256)})])}
 // Pinta un dibujo desde su receta y deja las capas de la carta.
 async function paint([,paper,paints,rare],[a,line,map,em,sheet]){
@@ -106,28 +122,37 @@ async function paint([,paper,paints,rare],[a,line,map,em,sheet]){
   const loose=rim(cut(flat,true));
   const RC=raw(rel),KC=raw(kind,true);
   const frame=dress(a,paints,rare);
-  const bg=cv(W,H),b=bg.getContext('2d');if(sheet)b.drawImage(sheet,0,0,W,H);else{b.fillStyle=flatPaper;b.fillRect(0,0,W,H)}
-  if(paper=='grid')for(let k=1,s=W/22;k*s<H;k++){const bold=k%5==0;b.fillStyle=bold?'#a9d6ee':'#cde8f6';const q=bold?2:1.2;b.fillRect(k*s,0,q,H);b.fillRect(0,k*s,W,q)}
-  return{name:a.name,rare:rare?1:0,holo:holo.map(c=>hex(c).map(v=>v/255)),shiny:P.some(p=>p.k),tex:[bg,fig,loose,frame,both(RC),both(KC),cutK(cut,KC),soft(fig),soft(loose)]}}
+  const bg=cv(W,H),b=bg.getContext('2d'),look=LOOK[rare];
+  // Con brillo, su material en lugar del papel, desde la esquina: ahí busca el
+  // programa de abajo las escamas del diamante.
+  if(look)for(let y=0,s=512*look.z;y<H;y+=s)for(let x=0;x<W;x+=s)b.drawImage(sheet,x,y,s,s);
+  else if(sheet)b.drawImage(sheet,0,0,W,H);else{b.fillStyle=flatPaper;b.fillRect(0,0,W,H)}
+  if(paper=='grid'&&!look)for(let k=1,s=W/22;k*s<H;k++){const bold=k%5==0;b.fillStyle=bold?'#a9d6ee':'#cde8f6';const q=bold?2:1.2;b.fillRect(k*s,0,q,H);b.fillRect(0,k*s,W,q)}
+  const unit=l=>l.flatMap(c=>hex(c).map(v=>v/255)),{edge,tones,glints,z}=look||LOOK.rainbow;
+  return{name:a.name,rare:look?look.mat:rare?1:0,light:{H:unit(holo),E:unit(edge),N:unit(tones),G:unit(glints)},tile:512*z,shiny:!!look||P.some(p=>p.k),tex:[bg,fig,loose,frame,both(RC),both(KC),cutK(cut,KC),soft(fig),soft(loose)]}}
 const cutK=(cut,k)=>cut(k,true);
 
 // La carta: una sola pasada que junta las capas según la inclinación.
 const glc=cv(W,H);const gl=glc.getContext('webgl2',{alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true});
 const VS=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0,1);}`;
+// Es shaders/card.frag de la app: las dos dibujan la misma carta, y lo que cambia
+// en una cambia en la otra. Va de arriba para abajo y no calcula lo tapado: un
+// teléfono viejo lo nota.
 const FS=`#version 300 es
 precision highp float;in vec2 v;out vec4 o;
-uniform sampler2D bg,fig,loo,frm,rel,kin,lkin,sf,sl,fl;uniform vec2 t;uniform float time,rare;uniform vec3 h0,h1,h2;
+uniform sampler2D bg,fig,loo,frm,rel,kin,lkin,sf,sl,fl;uniform vec2 t;uniform float time,rare,tile;
+// Los colores del tornasol pintado, del borde, de lo de atrás y de los destellos.
+uniform vec3 H[3],E[4],N[3],G[2];
 const float T=6.2831853;
-vec3 foil(float u){float a=fract(u)*3.;vec3 c=mix(h0,h1,smoothstep(0.,1.,a));c=mix(c,h2,smoothstep(1.,2.,a));return mix(c,h0,smoothstep(2.,3.,a));}
+vec3 turning(vec3 a,vec3 b,vec3 c,float u){float q=fract(u)*3.;vec3 r=mix(a,b,smoothstep(0.,1.,q));r=mix(r,c,smoothstep(1.,2.,q));return mix(r,a,smoothstep(2.,3.,q));}
 float box(vec2 u){return step(0.,u.x)*step(0.,u.y)*step(u.x,1.)*step(u.y,1.);}
-vec4 get(sampler2D s,vec2 u){return texture(s,u)*box(u);}
 vec3 lit(vec3 c,float k,vec2 u,vec2 slope){
   vec2 L=normalize(vec2(-.55,-.8)+t*1.6);
   float along=(u.x*.8+u.y)*.95+.07*(slope.x+slope.y)-(t.x+t.y)*.5+.44;float band=.5+.5*sin(T*along);
   if(k>.15&&k<.6){
     if(k<.35){vec3 dk=c*vec3(.66,.58,.5),br=mix(c,vec3(1.,.98,.88),.82);c=mix(mix(c,dk,.38),c,smoothstep(0.,.5,band));c=mix(c,br,.8*smoothstep(.72,1.,band));}
-    else{c=foil(along*1.15+.12*(slope.x-slope.y));c=mix(c,vec3(1),.4*smoothstep(.8,1.,band));}
+    else{c=turning(H[0],H[1],H[2],along*1.15+.12*(slope.x-slope.y));c=mix(c,vec3(1),.4*smoothstep(.8,1.,band));}
     c*=.97+.06*fract(sin(floor(u.y*700.)*12.99)*437.5);
     float f=dot(slope,L);c*=1.-.5*clamp(-f,0.,1.);c+=(1.-c)*clamp(pow(clamp(f,0.,1.),1.5)*.9+.3*smoothstep(.96,1.,band),0.,1.);
   }else if(k>.6){
@@ -135,32 +160,68 @@ vec3 lit(vec3 c,float k,vec2 u,vec2 slope){
     float a=dot(look,t*5.)+f.b*T+time*.25;float s=pow(.5+.5*sin(a),k>.8?26.:12.);
     c=mix(c,vec3(1),s*(k>.8?.9:.85)*step(k>.8?.35:.0,f.b));c*=.96+.12*look.x;
   }return c;}
-void over(inout vec4 d,vec4 s){d=s+d*(1.-s.a);}
+// Una capa con su pintura iluminada. Las líneas, oscuras, quedan como están.
+vec4 shone(vec4 f,float k,vec2 u,vec2 slope){if(f.a<=0.||k<=.1)return f;vec3 c=f.rgb/f.a;return vec4(mix(c,lit(c,k,u,slope),smoothstep(.2,.45,max(c.r,max(c.g,c.b))))*f.a,f.a);}
+// Destellos de cuatro puntas, uno por casilla, que van y vienen por turnos. Ni en
+// el borde ni abajo, donde está el nombre. El azar sale de las escamas.
+vec2 sparks(vec2 p){
+  vec2 cell=floor(p/100.)+.5;vec3 luck=texture(fl,cell*vec2(.1371,.2813)).rgb;vec2 mid=(cell+(luck.rg-.5)*.5)*100.;
+  float on=max(0.,sin(luck.b*31.4+time*(1.1+1.3*luck.g)+dot(luck.rg*2.-1.,t)*7.));
+  vec2 room=vec2(400.,340.)-abs(mid-vec2(400.,380.));on*=(2.-on)*smoothstep(30.,60.,min(room.x,room.y));
+  vec2 away=abs(p-mid);float big=12.+38.*luck.r*luck.r,reach=big*on+.01,far=away.x+away.y+2.*sqrt(away.x*away.y);
+  float star=1.-smoothstep(reach*.7,reach,far),glow=on*.017*big*max(0.,1.-dot(away,away)*.0009);
+  return vec2(max(star,glow*glow),step(.55,luck.g));}
+// Lo de atrás en una carta con brillo: un material de la app, con la luz encima.
+vec3 behind(vec2 u){
+  vec2 p=u*vec2(800.,1000.);float lean=t.x+t.y,sway=.02*sin(T*(1.3*u.x-.6*u.y)+1.);vec3 c=texture(bg,u).rgb;
+  float wide=.5+.5*sin(T*((u.x*.8+u.y)*.92+sway-lean*.5-.27));
+  if(rare<2.5){ // oro cepillado, con una franja ancha de luz
+    vec3 g=mix(mix(N[1],N[0],.62),N[1],smoothstep(0.,.5,wide));g=mix(g,N[2],.82*smoothstep(.66,1.,wide));g*=.88+.24*c.r;
+    return g+(1.-g)*.34*smoothstep(.95,1.,wide);}
+  if(rare<3.5){ // galaxia: las nubes se encienden una tras otra
+    float along=(u.x*.7-u.y)*.8+sway*2.+lean*.45,glow=.5+.5*sin(T*(along*1.3+.1));
+    return c*(1.+.35*glow)+turning(N[0],N[1],N[2],along)*(1.-c)*(.10+.30*glow*glow);}
+  if(rare<4.5){ // arcoíris y sirena: una lámina tornasolada
+    float along=(u.x*.8+u.y)*.92+sway*1.5-lean*.55+.02,band=.5+.5*sin(T*along);
+    return mix(turning(N[0],N[1],N[2],along),vec3(1),.42*smoothstep(.7,1.,band))*(.88+.24*c.r);}
+  // Diamante: cada escama destella con su propia inclinación, algunas en color.
+  vec3 f=texture(fl,p/tile).rgb;vec2 look=f.rg*2.-1.;float flash=.5+.5*sin(dot(look,t*6.)+f.b*T+time*.35);
+  c*=1.+.3*dot(look,t);c+=(1.-c)*vec3(.6,.8,1.)*smoothstep(.48,1.,wide)*(.25+.75*f.b);
+  float s=flash*flash*flash*flash;return mix(c,mix(vec3(1),turning(N[0],N[1],N[2],f.b*7.),.5),s*s*s*s);}
 void main(){
-  vec2 z=(v-.5);
-  vec2 ub=z*.95+.5+t*.016, uf=z-t*.004+.5, ul=z-t*.014+.5;
-  vec3 b=texture(bg,ub).rgb;
-  b*=1.-.34*get(sf,(uf-vec2(.008,.013)-t*.010)*vec2(.92,.935)+vec2(.04,.032)).a;
-  b*=1.-.26*get(sl,(ul-vec2(.010,.016)-t*.014)*vec2(.92,.935)+vec2(.04,.032)).a;
-  float inside=smoothstep(.0,.0025,.5-.029-abs(z.x))*smoothstep(.0,.002,.5-.0235-abs(z.y));
-  vec4 d=vec4(b*inside,inside);
-    vec4 l=get(loo,ul);float lk=get(lkin,ul).r;if(l.a>0.&&lk>.1){vec3 c=l.rgb/l.a;l.rgb=mix(c,lit(c,lk,ul,vec2(0)),smoothstep(.2,.45,max(c.r,max(c.g,c.b))))*l.a;}over(d,l);
-  vec4 f=get(fig,uf);float k=get(kin,uf).r;if(f.a>0.&&k>.1){vec3 c=f.rgb/f.a;vec2 s=(get(rel,uf).rg*255.-128.)/127.*1.6;f.rgb=mix(c,lit(c,k,uf,s),smoothstep(.2,.45,max(c.r,max(c.g,c.b))))*f.a;}over(d,f);
-  d*=inside;vec4 fr=texture(frm,v);
-  if(rare>.5){vec2 q=abs(z)*vec2(800.,1000.)-vec2(356.,456.);float e=44.-length(max(q,0.))-min(max(q.x,q.y),0.);
-    float u=dot(v*vec2(800.,1000.),vec2(800.,1000.))/1640000.*1.5+(t.x+t.y)*.45,h=fract(u)*4.;
-    vec3 A=vec3(1.,.373,.659),B=vec3(1.,.894,.361),C=vec3(.247,.847,.91),E=vec3(.561,.482,1.);
-    vec3 c=h<1.?mix(A,B,h):h<2.?mix(B,C,h-1.):h<3.?mix(C,E,h-2.):mix(E,A,h-3.);
-    fr.rgb=mix(fr.rgb,c*fr.a,smoothstep(5.5,7.,e)*(1.-smoothstep(22.,23.5,e)));}
-  over(d,fr);
-  float g=pow(max(0.,1.-abs(z.x*.8+z.y*.6-t.x*.9-t.y*.7+.55)*3.4),2.)*.22;
-  float m=d.a*step(.0,.5-abs(z.x));d.rgb+=(m-d.rgb)*g;
+  vec2 z=v-.5;vec4 fr=texture(frm,v);
+  if(rare>.5){vec2 q=abs(z)*vec2(800.,1000.)-vec2(356.,456.);float e=44.-length(max(q,0.))-min(max(q.x,q.y),0.),on=smoothstep(5.5,7.,e)*(1.-smoothstep(22.,23.5,e));
+    if(on>0.){float u=dot(v*vec2(800.,1000.),vec2(800.,1000.))/1640000.*1.5+(t.x+t.y)*.45,h=fract(u)*4.;
+      vec3 c=h<1.?mix(E[0],E[1],h):h<2.?mix(E[1],E[2],h-1.):h<3.?mix(E[2],E[3],h-2.):mix(E[3],E[0],h-3.);
+      fr.rgb=mix(fr.rgb,c*fr.a,on);}}
+  vec4 d=vec4(0);float inside=smoothstep(.0,.0025,.5-.029-abs(z.x))*smoothstep(.0,.002,.5-.0235-abs(z.y));
+  if(fr.a<.998&&inside>0.){
+    vec2 uf=z-t*.004+.5;vec4 f=texture(fig,uf)*box(uf);
+    if(f.a>0.)f=shone(f,texture(kin,uf).r,uf,(texture(rel,uf).rg*255.-128.)/127.*1.6);
+    if(f.a<.998){
+      vec2 ul=z-t*.014+.5;vec4 l=texture(loo,ul)*box(ul);
+      if(l.a>0.)l=shone(l,texture(lkin,ul).r,ul,vec2(0));
+      if(l.a<.998){
+        vec2 ub=z*.95+.5+t*.016,a=(uf-vec2(.008,.013)-t*.010)*vec2(.92,.935)+vec2(.04,.032),b=(ul-vec2(.010,.016)-t*.014)*vec2(.92,.935)+vec2(.04,.032);
+        vec3 c=rare>1.5?behind(ub):texture(bg,ub).rgb;
+        c*=1.-.34*texture(sf,a).a*box(a);c*=1.-.26*texture(sl,b).a*box(b);
+        // Los destellos están más cerca que lo de atrás: se corren más.
+        if(rare>1.5&&v.y<.75){vec2 s=sparks((v-t*.012)*vec2(800.,1000.));c=mix(c,mix(G[0],G[1],s.y),s.x);}
+        d=vec4(c,1.);}
+      d=l+d*(1.-l.a);}
+    d=(f+d*(1.-f.a))*inside;}
+  d=fr+d*(1.-fr.a);
+  float g=max(0.,1.-abs(z.x*.8+z.y*.6-t.x*.9-t.y*.7+.55)*3.4);d.rgb+=(d.a-d.rgb)*g*g*.22;
+  // La luz que cruza la carta con brillo cuando gira a un lado o vuelve: en la
+  // app la pone LiveCardPainter. Con la carta derecha queda afuera.
+  if(rare>1.5&&t.x!=0.){float s=(dot(z*vec2(800.,1000.),vec2(.8,.6))-sign(t.x)*(2.1*abs(t.x)-1.05)*800.)/384.+.5;
+    d.rgb+=(d.a-d.rgb)*(.55*clamp(min(s/.28,(.68-s)/.26),0.,1.)+.4*clamp(min((s-.76)/.1,(1.-s)/.14),0.,1.));}
   o=d;}`;
 let prog,U={},flakes=null;
-function light(){if(gl.isContextLost()){lost=true;return}const sh=(k,s)=>{const x=gl.createShader(k);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
+function light(){if(gl.isContextLost()){lost=true;return}const sh=(k,s)=>{const x=gl.createShader(k);gl.shaderSource(x,s.replace(/\/\/.*/g,''));gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
   prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const at=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);
-  ['t','time','rare','h0','h1','h2'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));['bg','fig','loo','frm','rel','kin','lkin','sf','sl','fl'].forEach((n,i)=>gl.uniform1i(gl.getUniformLocation(prog,n),i));flk=up(flakes,true,true);shown=-1;texs=[]}
+  ['t','time','rare','tile','H','E','N','G'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));['bg','fig','loo','frm','rel','kin','lkin','sf','sl','fl'].forEach((n,i)=>gl.uniform1i(gl.getUniformLocation(prog,n),i));flk=up(flakes,true,true);shown=-1;texs=[]}
 // Si el teléfono se queda sin memoria suelta los dibujos: se arman otra vez.
 glc.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;losses++});glc.addEventListener('webglcontextrestored',()=>{lost=false;light();redraw()});
 const up=(src,near,wrap)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
@@ -169,7 +230,7 @@ const up=(src,near,wrap)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_
 let flk,shown=-1,texs=[],lost=false,losses=0;
 function draw(i,tx,ty){if(lost)return;const c=cards[i];
   if(shown!==i){texs.forEach(t=>gl.deleteTexture(t));gl.activeTexture(gl.TEXTURE0);texs=c.tex.map((s,k)=>up(s,k==5||k==6));shown=i;[...texs,flk].forEach((t,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t)});
-    ['h0','h1','h2'].forEach((n,k)=>gl.uniform3fv(U[n],c.holo[k]))}
+    for(const n in c.light)gl.uniform3fv(U[n],c.light[n]);gl.uniform1f(U.tile,c.tile)}
   gl.uniform2f(U.t,tx,ty);gl.uniform1f(U.rare,c.rare);gl.uniform1f(U.time,calm?0:clock/1000);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
 const still=(i,c=cv(W,H))=>{const g=c.getContext('2d');draw(i,0,0);g.clearRect(0,0,W,H);g.drawImage(glc,0,0);return c};
 const redraw=()=>{faces.forEach((c,i)=>still(i,c));[...$('grid').querySelectorAll('canvas')].forEach((c,i)=>still(i,c));drawn=''};
