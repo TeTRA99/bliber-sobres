@@ -13,6 +13,7 @@ const visto = new Set(casos.bien.flatMap(x => x.sobre.c.flatMap(([d, p, z]) => [
 const faltan = (l, marca) => l.filter(x => !visto.has(marca + x));
 const dibujos = faltan(I.d, 'd'), papeles = faltan(I.p, 'p'), pinturas = faltan([...I.c, ...I.m], 'q');
 const nombres = ['', 'Sofi', 'Ñandú 9', 'Zoë', '李小龙', 'João Pedro', 'ЖЖЖЖЖЖЖЖЖЖЖЖ'], todas = [...I.c, ...I.m];
+const brillo = (i, q) => (i + q) % 6 ? I.b[(i + q) % 6 - 1] : 0;
 let vuelta = casos.bien.length;
 while (dibujos.length || papeles.length || pinturas.length) {
   const cuantas = [5, 1, 3, 2, 4][vuelta % 5], c = [];
@@ -24,11 +25,15 @@ while (dibujos.length || papeles.length || pinturas.length) {
   }
   const sobre = { n: nombres[vuelta % nombres.length], k: vuelta % 5, c };
   casos.bien.push({ link: encode(sobre), sobre });
+  // Lo mismo en el formato del álbum, cada carta con un brillo o común.
+  if (vuelta >= 30) {
+    const album = { ...sobre, c: c.map(([d, p, z], q) => [d, p, z, brillo(vuelta, q)]) };
+    casos.bien.push({ link: encode(album), sobre: album });
+  }
   vuelta++;
 }
 // Los del álbum, en formato «b»: cada brillo sobre cada lugar del sobre, comunes
 // en el medio, uno solo, uno sin ninguna especial y los dibujos de más zonas.
-const brillo = (i, q) => (i + q) % 6 ? I.b[(i + q) % 6 - 1] : 0;
 const conBrillo = new Set(casos.bien.flatMap(x => x.sobre.c.map(y => y[3])).filter(s => typeof s == 'string'));
 if (I.b.some(s => !conBrillo.has(s))) {
   const zonas = (d, v) => Array.from({ length: I.z[I.d.indexOf(d)] }, (_, i) => i % 7 == 6 ? null : todas[(v * 29 + i * 11) % todas.length]);

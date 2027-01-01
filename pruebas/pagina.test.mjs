@@ -17,8 +17,8 @@ test('los links congelados se leen y se escriben igual', () => {
 });
 test('los links de antes del álbum son los mismos, uno por uno', () => {
   // La huella de los 21 primeros, los que se congelaron con la página.
-  const antes = casos.bien.filter(x => x.link[0] == 'a');
-  assert.equal(antes.length, 21);
+  const antes = casos.bien.slice(0, 21);
+  assert.ok(antes.every(x => x.link[0] == 'a'));
   assert.equal(createHash('sha256').update(JSON.stringify(antes)).digest('hex').slice(0, 16), 'ed8818a7fab2d948');
 });
 test('un sobre no mezcla los dos formatos', () => {
