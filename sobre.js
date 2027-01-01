@@ -90,8 +90,10 @@ async function paint([,paper,paints,rare],[a,line,map,em,sheet]){
   const flatPaper=D.solid[paper]||'#ffffff',w=a.w,h=a.h,n=w*h;
   a.name=a.name[L];a.pack=a.pack[L];a.emb=em;
   const m=pixels(map,w,h),lab=new Uint8Array(n);for(let i=0;i<n;i++)lab[i]=Math.round(m[i*4]/3);
-  const col=new ImageData(w,h),o=col.data,rel=new Uint8Array(n*4),kind=new Uint8Array(n);let holo=HOLO.holo_rainbow;
-  const P=paints.map((p,i)=>p?{k:KIND(p),t:tiles[p],ramp:RAMP.test(p)&&a.span[i],c:hex(TONES[p]||(p[0]=='#'?p:'#ffffff'))}:{k:0,c:[255,255,255]});paints.forEach(p=>{if(p&&HOLO[p])holo=HOLO[p]});
+  const col=new ImageData(w,h),o=col.data,rel=new Uint8Array(n*4),kind=new Uint8Array(n),tint=new Uint8Array(n);
+  // Cada tornasol con sus colores: el cuerpo puede ser de uno y la cara de otro.
+  const used=[...new Set(paints.filter(p=>p&&HOLO[p]))].slice(0,3),holo=[0,1,2].flatMap(i=>HOLO[used[i]||'holo_rainbow']);
+  const P=paints.map((p,i)=>p?{k:KIND(p),f:Math.max(0,used.indexOf(p))*100,t:tiles[p],ramp:RAMP.test(p)&&a.span[i],c:hex(TONES[p]||(p[0]=='#'?p:'#ffffff'))}:{k:0,f:0,c:[255,255,255]});
   // Distancia al borde de cada zona con relieve, para inflarla como un globo.
   const R=17,d=new Float32Array(n);
   // Van sin listas adentro: son 600.000 puntos y un teléfono viejo lo nota.
@@ -103,7 +105,7 @@ async function paint([,paper,paints,rare],[a,line,map,em,sheet]){
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,l=lab[i],p=P[l-1],q=i*4;
     if(p){if(p.t){const t=p.ramp?Math.max(0,Math.min(255,Math.round((y-p.ramp[0])/Math.max(1,p.ramp[1]-p.ramp[0])*255)))*1024:((y&255)*256+(x&255))*4;o[q]=p.t[t];o[q+1]=p.t[t+1];o[q+2]=p.t[t+2]}
       else{o[q]=p.c[0];o[q+1]=p.c[1];o[q+2]=p.c[2]}
-      o[q+3]=255;kind[i]=p.k*60}
+      o[q+3]=255;kind[i]=p.k*60;tint[i]=p.f}
     else if(l)o[q]=o[q+1]=o[q+2]=o[q+3]=255;
     let gx=0,gy=0;if(d[i]&&x>2&&x<w-3&&y>2&&y<h-3){gx=(d[i-3]-d[i+3])/6;gy=(d[i-3*w]-d[i+3*w])/6}
     rel[q]=128+Math.max(-1,Math.min(1,gx/1.6))*127;rel[q+1]=128+Math.max(-1,Math.min(1,gy/1.6))*127;rel[q+3]=255}
@@ -111,16 +113,19 @@ async function paint([,paper,paints,rare],[a,line,map,em,sheet]){
   // Dos capas: lo suelto (estrellas, burbujas) y el resto. Cada una con su
   // borde blanco de figurita. El suelto se aparta un poco del dibujo.
   const fits=rare?[Math.min(680,700/h*w),400,436,1.16]:[Math.min(680,488/h*w),400,355,1],S=fits[0]/w,ox=fits[1]-fits[0]/2,oy=fits[2]-h*S/2,wide=fits[3];
+  // Una vuelta del tornasol es un mosaico de 512 del dibujo entero, que se
+  // conoce por sus zonas: las mismas franjas que en la hoja pintada.
+  const turn=(a.full||w*1.5)/(fits[0]*512);
   const place=(g,from,el)=>{g.save();if(el){const cy=el.c[1]*S;g.translate(ox,oy+(cy-h*S/2)*(wide-1))}else g.translate(ox,oy);g.scale(S,S);
     if(el){g.beginPath();el.s.forEach(([x,y])=>g.lineTo(x,y));g.clip()}g.drawImage(from,0,0,w,h);g.restore()};
   const cut=(from,loose)=>{const c=cv(W,H),g=c.getContext('2d');if(loose)a.loose.forEach(e=>place(g,from,e));else{const b=cv(w,h),x=b.getContext('2d');x.drawImage(from,0,0);x.globalCompositeOperation='destination-out';a.loose.forEach(e=>{x.beginPath();e.s.forEach(([u,v])=>x.lineTo(u,v));x.closePath();x.fill();x.lineWidth=4;x.stroke()});place(g,b)}return c};
   const rim=c=>{const s=cv(W,H),g=s.getContext('2d');g.drawImage(c,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#fff';g.fillRect(0,0,W,H);const r=cv(W,H),x=r.getContext('2d');for(let k=0;k<28;k++)x.drawImage(s,Math.cos(k*Math.PI/14)*10,Math.sin(k*Math.PI/14)*10);x.drawImage(c,0,0);return r};
-  const raw=(arr,one)=>{const im=new ImageData(w,h),u=im.data;if(one)for(let i=0;i<n;i++){const q=i*4;u[q]=u[q+1]=u[q+2]=arr[i];u[q+3]=255}else u.set(arr);const c=cv(w,h);c.getContext('2d').putImageData(im,0,0);return c};
+  const raw=(arr,one,two)=>{const im=new ImageData(w,h),u=im.data;if(one)for(let i=0;i<n;i++){const q=i*4;u[q]=arr[i];u[q+1]=two[i];u[q+3]=255}else u.set(arr);const c=cv(w,h);c.getContext('2d').putImageData(im,0,0);return c};
   const both=(from)=>{const c=cv(W,H),g=c.getContext('2d');g.drawImage(cut(from,false),0,0);return c};
   const soft=c=>{const s=cv(50,62),g=s.getContext('2d');g.drawImage(c,2,2,46,58);return s};
   const fig=rim(cut(flat,false));
   const loose=rim(cut(flat,true));
-  const RC=raw(rel),KC=raw(kind,true);
+  const RC=raw(rel),KC=raw(kind,true,tint);
   const frame=dress(a,paints,rare);
   const bg=cv(W,H),b=bg.getContext('2d'),look=LOOK[rare];
   // Con brillo, su material en lugar del papel, desde la esquina: ahí busca el
@@ -129,7 +134,7 @@ async function paint([,paper,paints,rare],[a,line,map,em,sheet]){
   else if(sheet)b.drawImage(sheet,0,0,W,H);else{b.fillStyle=flatPaper;b.fillRect(0,0,W,H)}
   if(paper=='grid'&&!look)for(let k=1,s=W/22;k*s<H;k++){const bold=k%5==0;b.fillStyle=bold?'#a9d6ee':'#cde8f6';const q=bold?2:1.2;b.fillRect(k*s,0,q,H);b.fillRect(0,k*s,W,q)}
   const unit=l=>l.flatMap(c=>hex(c).map(v=>v/255)),{edge,tones,glints,z}=look||LOOK.rainbow;
-  return{name:a.name,rare:look?look.mat:rare?1:0,light:{H:unit(holo),E:unit(edge),N:unit(tones),G:unit(glints)},tile:512*z,shiny:!!look||P.some(p=>p.k),tex:[bg,fig,loose,frame,both(RC),both(KC),cutK(cut,KC),soft(fig),soft(loose)]}}
+  return{name:a.name,rare:look?look.mat:rare?1:0,light:{H:unit(holo),E:unit(edge),N:unit(tones),G:unit(glints)},tile:512*z,bands:[turn,-(ox+oy)*turn],shiny:!!look||P.some(p=>p.k),tex:[bg,fig,loose,frame,both(RC),both(KC),cutK(cut,KC),soft(fig),soft(loose)]}}
 const cutK=(cut,k)=>cut(k,true);
 
 // La carta: una sola pasada que junta las capas según la inclinación.
@@ -141,18 +146,18 @@ in vec2 p;out vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,
 // teléfono viejo lo nota.
 const FS=`#version 300 es
 precision highp float;in vec2 v;out vec4 o;
-uniform sampler2D bg,fig,loo,frm,rel,kin,lkin,sf,sl,fl;uniform vec2 t;uniform float time,rare,tile;
+uniform sampler2D bg,fig,loo,frm,rel,kin,lkin,sf,sl,fl;uniform vec2 t;uniform float time,rare,tile;uniform vec2 bands;
 // Los colores del tornasol pintado, del borde, de lo de atrás y de los destellos.
-uniform vec3 H[3],E[4],N[3],G[2];
+uniform vec3 H[9],E[4],N[3],G[2];
 const float T=6.2831853;
 vec3 turning(vec3 a,vec3 b,vec3 c,float u){float q=fract(u)*3.;vec3 r=mix(a,b,smoothstep(0.,1.,q));r=mix(r,c,smoothstep(1.,2.,q));return mix(r,a,smoothstep(2.,3.,q));}
 float box(vec2 u){return step(0.,u.x)*step(0.,u.y)*step(u.x,1.)*step(u.y,1.);}
-vec3 lit(vec3 c,float k,vec2 u,vec2 slope){
+vec3 lit(vec3 c,vec2 kind,vec2 u,vec2 slope){float k=kind.r;
   vec2 L=normalize(vec2(-.55,-.8)+t*1.6);
   float along=(u.x*.8+u.y)*.95+.07*(slope.x+slope.y)-(t.x+t.y)*.5+.44;float band=.5+.5*sin(T*along);
   if(k>.15&&k<.6){
     if(k<.35){vec3 dk=c*vec3(.66,.58,.5),br=mix(c,vec3(1.,.98,.88),.82);c=mix(mix(c,dk,.38),c,smoothstep(0.,.5,band));c=mix(c,br,.8*smoothstep(.72,1.,band));}
-    else{c=turning(H[0],H[1],H[2],along*1.15+.12*(slope.x-slope.y));c=mix(c,vec3(1),.4*smoothstep(.8,1.,band));}
+    else{int w=kind.g<.2?0:kind.g<.6?3:6;float b=dot(u,vec2(800.,1000.))*bands.x+bands.y+.08*(slope.x+slope.y)+.12*(slope.x-slope.y)-(t.x+t.y)*.58;c=turning(H[w],H[w+1],H[w+2],b);band=.5+.5*sin(T*b);c=mix(c,vec3(1),.35*smoothstep(.8,1.,band));}
     c*=.97+.06*fract(sin(floor(u.y*700.)*12.99)*437.5);
     float f=dot(slope,L);c*=1.-.5*clamp(-f,0.,1.);c+=(1.-c)*clamp(pow(clamp(f,0.,1.),1.5)*.9+.3*smoothstep(.96,1.,band),0.,1.);
   }else if(k>.6){
@@ -161,7 +166,7 @@ vec3 lit(vec3 c,float k,vec2 u,vec2 slope){
     c=mix(c,vec3(1),s*(k>.8?.9:.85)*step(k>.8?.35:.0,f.b));c*=.96+.12*look.x;
   }return c;}
 // Una capa con su pintura iluminada. Las líneas, oscuras, quedan como están.
-vec4 shone(vec4 f,float k,vec2 u,vec2 slope){if(f.a<=0.||k<=.1)return f;vec3 c=f.rgb/f.a;return vec4(mix(c,lit(c,k,u,slope),smoothstep(.2,.45,max(c.r,max(c.g,c.b))))*f.a,f.a);}
+vec4 shone(vec4 f,vec2 k,vec2 u,vec2 slope){if(f.a<=0.||k.r<=.1)return f;vec3 c=f.rgb/f.a;return vec4(mix(c,lit(c,k,u,slope),smoothstep(.2,.45,max(c.r,max(c.g,c.b))))*f.a,f.a);}
 // Destellos de cuatro puntas, uno por casilla, que van y vienen por turnos. Ni en
 // el borde ni abajo, donde está el nombre. El azar sale de las escamas.
 vec2 sparks(vec2 p){
@@ -197,10 +202,10 @@ void main(){
   vec4 d=vec4(0);float inside=smoothstep(.0,.0025,.5-.029-abs(z.x))*smoothstep(.0,.002,.5-.0235-abs(z.y));
   if(fr.a<.998&&inside>0.){
     vec2 uf=z-t*.004+.5;vec4 f=texture(fig,uf)*box(uf);
-    if(f.a>0.)f=shone(f,texture(kin,uf).r,uf,(texture(rel,uf).rg*255.-128.)/127.*1.6);
+    if(f.a>0.)f=shone(f,texture(kin,uf).rg,uf,(texture(rel,uf).rg*255.-128.)/127.*1.6);
     if(f.a<.998){
       vec2 ul=z-t*.014+.5;vec4 l=texture(loo,ul)*box(ul);
-      if(l.a>0.)l=shone(l,texture(lkin,ul).r,ul,vec2(0));
+      if(l.a>0.)l=shone(l,texture(lkin,ul).rg,ul,vec2(0));
       if(l.a<.998){
         vec2 ub=z*.95+.5+t*.016,a=(uf-vec2(.008,.013)-t*.010)*vec2(.92,.935)+vec2(.04,.032),b=(ul-vec2(.010,.016)-t*.014)*vec2(.92,.935)+vec2(.04,.032);
         vec3 c=rare>1.5?behind(ub):texture(bg,ub).rgb;
@@ -221,7 +226,7 @@ let prog,U={},flakes=null;
 function light(){if(gl.isContextLost()){lost=true;return}const sh=(k,s)=>{const x=gl.createShader(k);gl.shaderSource(x,s.replace(/\/\/.*/g,''));gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
   prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const at=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);
-  ['t','time','rare','tile','H','E','N','G'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));['bg','fig','loo','frm','rel','kin','lkin','sf','sl','fl'].forEach((n,i)=>gl.uniform1i(gl.getUniformLocation(prog,n),i));flk=up(flakes,true,true);shown=-1;texs=[]}
+  ['t','time','rare','tile','bands','H','E','N','G'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));['bg','fig','loo','frm','rel','kin','lkin','sf','sl','fl'].forEach((n,i)=>gl.uniform1i(gl.getUniformLocation(prog,n),i));flk=up(flakes,true,true);shown=-1;texs=[]}
 // Si el teléfono se queda sin memoria suelta los dibujos: se arman otra vez.
 glc.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;losses++});glc.addEventListener('webglcontextrestored',()=>{lost=false;light();redraw()});
 const up=(src,near,wrap)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
@@ -230,7 +235,7 @@ const up=(src,near,wrap)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_
 let flk,shown=-1,texs=[],lost=false,losses=0;
 function draw(i,tx,ty){if(lost)return;const c=cards[i];
   if(shown!==i){texs.forEach(t=>gl.deleteTexture(t));gl.activeTexture(gl.TEXTURE0);texs=c.tex.map((s,k)=>up(s,k==5||k==6));shown=i;[...texs,flk].forEach((t,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t)});
-    for(const n in c.light)gl.uniform3fv(U[n],c.light[n]);gl.uniform1f(U.tile,c.tile)}
+    for(const n in c.light)gl.uniform3fv(U[n],c.light[n]);gl.uniform1f(U.tile,c.tile);gl.uniform2fv(U.bands,c.bands)}
   gl.uniform2f(U.t,tx,ty);gl.uniform1f(U.rare,c.rare);gl.uniform1f(U.time,calm?0:clock/1000);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
 const still=(i,c=cv(W,H))=>{const g=c.getContext('2d');draw(i,0,0);g.clearRect(0,0,W,H);g.drawImage(glc,0,0);return c};
 const redraw=()=>{faces.forEach((c,i)=>still(i,c));[...$('grid').querySelectorAll('canvas')].forEach((c,i)=>still(i,c));drawn=''};

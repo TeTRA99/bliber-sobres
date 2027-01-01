@@ -56,7 +56,8 @@ def dibujo(d, zonas, mapa, paquete, x, sueltos):
     em.thumbnail((240, 240))
     guardar(em, f'dibujos/{d}/sticker.webp', quality=88, method=6)
     datos = dict(
-        w=ANCHO, h=alto, color=paquete['color'], name=x['name'], pack=paquete['title'],
+        # El ancho del dibujo entero: con él, el tornasol tiene las mismas franjas.
+        w=ANCHO, h=alto, full=x['w'], color=paquete['color'], name=x['name'], pack=paquete['title'],
         area=[r[4] for r in x['regions']],
         # De arriba a abajo de cada zona, para los degradados.
         span=[[round(r[1] * s), round(r[3] * s)] for r in x['regions']],
