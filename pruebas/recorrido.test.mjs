@@ -84,7 +84,9 @@ test('guardar, en Android: la app o, si no está, esta misma página', () => con
     assert.ok(va.startsWith(`intent://sobre/${x}#Intent;scheme=${esquema};package=${paquete};S.`), va);
     assert.equal(vuelve, `${s.url}en/?sin${q && '&dev'}#${x}`);
     // Volvió: lo dice, y el sobre se abre igual.
-    await c.ir(vuelve); assert.ok(await c.lista()); assert.equal(await c.E(`document.getElementById('keep').textContent`), T.es.noapp); assert.deepEqual(await c.botones(), []);
+    await c.ir(vuelve); assert.ok(await c.lista()); assert.equal(await c.E(`document.getElementById('keep').textContent`), T.es.noapp);
+    // El de mover con el teléfono sale a los 700 ms si no hay sensor, como acá: puede estar o no.
+    assert.deepEqual((await c.botones()).filter(b => b != T.es.lean), []);
     assert.equal(await c.E('location.href'), `${s.url}en/${q}#${x}`); await foto(c, 'guardar-sin-app');
   }
   await c.rasgar(); assert.ok(await hasta(async () => await c.titulo() == '1 de 3')); assert.deepEqual(c.errores, []);
