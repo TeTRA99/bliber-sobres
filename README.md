@@ -12,6 +12,8 @@ ningún servidor, y la página no pide nada a otros sitios.
   siempre. `sobre.js` y `sobre.css`: la página.
 - `numeros.json`: el número de cada dibujo, papel, color, material y brillo dentro
   del link. **Nunca se reordena ni se borra nada; lo nuevo va al final.**
+  Única excepción, el 1-1-2027, antes de que la app con sobres saliera a la
+  tienda y con permiso del dueño: 17 dibujos rehechos conservaron su número.
 - `pruebas/casos.json`: links congelados que tienen que leerse siempre igual. La
   app usa los mismos en su prueba.
 - `brillos/`: lo que va detrás del dibujo en las figuritas con brillo. Sus colores
