@@ -16,11 +16,11 @@ test('los links congelados se leen y se escriben igual', () => {
   }
 });
 test('los links de antes del álbum son los mismos, uno por uno', () => {
-  // La huella de los 24 primeros. Se rehicieron el 1-1-2027, con 17 dibujos
+  // La huella de los 24 primeros. Se rehicieron el 1-1-2027, con 20 dibujos
   // convertidos de nuevo: todavía no había sobres mandados fuera de casa.
   const antes = casos.bien.slice(0, 24);
   assert.ok(antes.every(x => x.link[0] == 'a'));
-  assert.equal(createHash('sha256').update(JSON.stringify(antes)).digest('hex').slice(0, 16), '99632b1b2f8175b5');
+  assert.equal(createHash('sha256').update(JSON.stringify(antes)).digest('hex').slice(0, 16), '1a7c5d5c8a49cce6');
 });
 test('un sobre no mezcla los dos formatos', () => {
   const z = Array(10).fill(null), c = s => ['animals_lion', 'sky', z, s];
